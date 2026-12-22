@@ -16,32 +16,78 @@
     .scanner-box {
       position: relative;
       width: 100%;
-      max-height: 340px;
+      height: 300px;
       background: #000;
       overflow: hidden;
-      border-radius: 0.5rem;
+      border-radius: 0.75rem;
+      cursor: pointer;
     }
     .scanner-box video {
       width: 100%;
       height: 100%;
-      max-height: 340px;
       object-fit: cover;
+      object-position: center center;
       display: block;
+      transition: transform 0.2s ease;
     }
     .scanner-reticle {
       position: absolute;
       inset: 0;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       pointer-events: none;
     }
     .scanner-reticle-box {
-      width: 220px;
-      height: 160px;
+      position: relative;
+      width: 230px;
+      height: 165px;
       border: 3px solid #34d399;
-      border-radius: 12px;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+      border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .scanner-reticle-box.refocusing {
+      border-color: #facc15;
+      transform: scale(0.95);
+    }
+    .scanner-crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+    }
+    .scanner-crosshair::before,
+    .scanner-crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(52, 211, 153, 0.85);
+    }
+    .scanner-crosshair::before {
+      top: 8px;
+      left: 0;
+      width: 18px;
+      height: 2px;
+    }
+    .scanner-crosshair::after {
+      top: 0;
+      left: 8px;
+      width: 2px;
+      height: 18px;
+    }
+    .scanner-hint {
+      position: relative;
+      z-index: 10;
+      margin-top: 10px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 9999px;
     }
   </style>
 </head>
@@ -109,11 +155,17 @@
         <button type="button" onclick="startCamera('ddsheet')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-4 rounded-lg shrink-0">📷</button>
       </div>
       <div id="camWrap-ddsheet" class="hidden mt-2 space-y-2">
-        <div class="scanner-box border-2 border-blue-500">
+        <div class="scanner-box border-2 border-blue-500" onclick="refocusCenter('ddsheet')">
           <video id="video-ddsheet" autoplay playsinline muted></video>
-          <div class="scanner-reticle"><div class="scanner-reticle-box"></div></div>
+          <div class="scanner-reticle">
+            <div id="reticle-ddsheet" class="scanner-reticle-box"><div class="scanner-crosshair"></div></div>
+            <span class="scanner-hint">เล็งรหัสให้อยู่ตรงกลาง (แตะเพื่อโฟกัส)</span>
+          </div>
         </div>
-        <button type="button" onclick="stopActiveCamera()" class="w-full py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
+        <div class="flex gap-2">
+          <button type="button" id="zoomBtn-ddsheet" onclick="cycleZoom('ddsheet')" class="flex-1 py-2 bg-slate-800 text-white rounded-lg text-sm font-bold">🔍 ซูม: 1.0x</button>
+          <button type="button" onclick="stopActiveCamera()" class="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
+        </div>
       </div>
       <p id="scanLoading" class="hidden text-sm text-blue-600 font-bold">⏳ กำลังค้นหาข้อมูล...</p>
     </section>
@@ -143,11 +195,17 @@
           <button type="button" onclick="startCamera('picking')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-4 rounded-lg shrink-0">📷</button>
         </div>
         <div id="camWrap-picking" class="hidden mt-2 space-y-2">
-          <div class="scanner-box border-2 border-indigo-500">
+          <div class="scanner-box border-2 border-indigo-500" onclick="refocusCenter('picking')">
             <video id="video-picking" autoplay playsinline muted></video>
-            <div class="scanner-reticle"><div class="scanner-reticle-box"></div></div>
+            <div class="scanner-reticle">
+              <div id="reticle-picking" class="scanner-reticle-box"><div class="scanner-crosshair"></div></div>
+              <span class="scanner-hint">เล็งรหัสให้อยู่ตรงกลาง (แตะเพื่อโฟกัส)</span>
+            </div>
           </div>
-          <button type="button" onclick="stopActiveCamera()" class="w-full py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
+          <div class="flex gap-2">
+            <button type="button" id="zoomBtn-picking" onclick="cycleZoom('picking')" class="flex-1 py-2 bg-slate-800 text-white rounded-lg text-sm font-bold">🔍 ซูม: 1.0x</button>
+            <button type="button" onclick="stopActiveCamera()" class="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
+          </div>
         </div>
         <div id="pickingBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
       </div>
@@ -193,11 +251,17 @@
           <button type="button" onclick="startCamera('stock')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-4 rounded-lg shrink-0">📷</button>
         </div>
         <div id="camWrap-stock" class="hidden mt-2 space-y-2">
-          <div class="scanner-box border-2 border-amber-500">
+          <div class="scanner-box border-2 border-amber-500" onclick="refocusCenter('stock')">
             <video id="video-stock" autoplay playsinline muted></video>
-            <div class="scanner-reticle"><div class="scanner-reticle-box"></div></div>
+            <div class="scanner-reticle">
+              <div id="reticle-stock" class="scanner-reticle-box"><div class="scanner-crosshair"></div></div>
+              <span class="scanner-hint">เล็งรหัสให้อยู่ตรงกลาง (แตะเพื่อโฟกัส)</span>
+            </div>
           </div>
-          <button type="button" onclick="stopActiveCamera()" class="w-full py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
+          <div class="flex gap-2">
+            <button type="button" id="zoomBtn-stock" onclick="cycleZoom('stock')" class="flex-1 py-2 bg-slate-800 text-white rounded-lg text-sm font-bold">🔍 ซูม: 1.0x</button>
+            <button type="button" onclick="stopActiveCamera()" class="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
+          </div>
         </div>
         <div id="stockMsgBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
       </div>
@@ -287,8 +351,8 @@
     let nativeDetector = null;
     let qrRendered = false;
     let voiceRate = 0.5;
+    let zoomLevel = 1.0;
 
-    // เตรียม Google Chrome Native BarcodeDetector (ระบบเดียวกับ Google Lens)
     async function initBarcodeEngine() {
       if ('BarcodeDetector' in window) {
         try {
@@ -306,7 +370,7 @@
       await initBarcodeEngine();
       const badge = document.getElementById('jsReadyBadge');
       if (badge) {
-        badge.textContent = nativeDetector ? '✓ พร้อมใช้งาน (Google Lens Engine)' : '✓ ระบบพร้อมใช้งาน';
+        badge.textContent = nativeDetector ? '✓ พร้อมใช้งาน (Center Focus)' : '✓ ระบบพร้อมใช้งาน';
         badge.className = 'text-xs bg-emerald-600 text-white px-2 py-0.5 rounded font-bold';
       }
     });
@@ -531,7 +595,7 @@
         playBeep('ok');
         showToast('✓ พบข้อมูลรถ ' + currentVehicle.engine + ' กรุณากด 📷 ในขั้นตอนที่ 2 เพื่อสแกน Picking Slip', 'ok');
         speakEnglish(`D D sheet scanned. Engine number ${spellEngine(currentVehicle.engine)}. Please scan picking slip.`);
-        document.getElementById('pickingInput').focus();
+        document.getElementById('step2Section').scrollIntoView({ behavior: 'smooth', block: 'center' });
       } catch (err) {
         document.getElementById('scanLoading').classList.add('hidden');
         showToast('✕ เชื่อมต่อ Google Sheets ไม่สำเร็จ: ' + err.message, 'error');
@@ -593,7 +657,7 @@
         document.getElementById('step4Section').classList.remove('hidden');
         showToast('✓ ยืนยัน Picking Slip สำเร็จ! สแกน PO ที่ Rack ในขั้นตอนที่ 4 ต่อได้เลย', 'ok');
         speakEnglish(`Picking slip matched. Engine number ${spellEngine(currentVehicle.engine)}. Required items: ${reqSpeech}. Please scan at rack.`);
-        document.getElementById('stockScanInput').focus();
+        document.getElementById('step4Section').scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }
 
@@ -668,7 +732,9 @@
         ? `<p class="font-bold text-slate-900 mb-1">สรุปการตัด Stock คันนี้ (${currentVehicle.engine}):</p>` + sessionDeductedLogs.join('<br/>')
         : `<p class="font-bold text-slate-700">รถคันนี้ (${currentVehicle.engine}) ไม่มีการติดตั้งอุปกรณ์เสริม (No install Accessories)</p>`;
 
-      document.getElementById('step5Section').classList.remove('hidden');
+      const s5 = document.getElementById('step5Section');
+      s5.classList.remove('hidden');
+      s5.scrollIntoView({ behavior: 'smooth', block: 'center' });
       showToast('🎉 Completed Process! บันทึกและตัด Stock ครบทุกรายการแล้ว', 'ok');
       speakEnglish(speechMessage);
       document.getElementById('ddSheetInput').value = '';
@@ -709,7 +775,9 @@
         return;
       }
       const text = await file.text();
-      const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+      const lines = text.split(/
+?
+/).filter(l => l.trim() !== '');
       const rows = [];
       for (let i = 1; i < lines.length; i++) {
         const cols = lines[i].split(',');
@@ -733,7 +801,7 @@
     }
 
     // ==========================================
-    // ระบบกล้อง Native HTML5 + Google BarcodeDetector (ไม่มี State ค้าง 100%)
+    // ระบบกล้อง Center Focus (จัดกลางจออัตโนมัติ + อ่านเฉพาะในกรอบกลาง + โฟกัสเลนส์ตรงกลาง)
     // ==========================================
     const offscreenCanvas = document.createElement('canvas');
     const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
@@ -753,6 +821,77 @@
       }
     }
 
+    function applyCenterOpticalFocus(track) {
+      if (!track || !track.getCapabilities || !track.applyConstraints) return;
+      try {
+        const caps = track.getCapabilities();
+        const adv = [];
+        if (caps.focusMode && caps.focusMode.includes('continuous')) {
+          adv.push({ focusMode: 'continuous' });
+        }
+        if (caps.pointsOfInterest) {
+          adv.push({ pointsOfInterest: [{ x: 0.5, y: 0.5 }] });
+        }
+        if (adv.length > 0) {
+          track.applyConstraints({ advanced: adv }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function refocusCenter(mode) {
+      const reticle = document.getElementById('reticle-' + mode);
+      if (reticle) {
+        reticle.classList.add('refocusing');
+        setTimeout(() => reticle.classList.remove('refocusing'), 220);
+      }
+      if (!currentStream) return;
+      const track = currentStream.getVideoTracks()[0];
+      if (!track || !track.getCapabilities || !track.applyConstraints) return;
+      try {
+        const caps = track.getCapabilities();
+        if (caps.focusMode) {
+          if (caps.focusMode.includes('single-shot')) {
+            track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] })
+              .then(() => {
+                if (caps.focusMode.includes('continuous')) {
+                  setTimeout(() => track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}), 400);
+                }
+              })
+              .catch(() => {});
+          } else if (caps.focusMode.includes('continuous')) {
+            track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+          }
+        }
+      } catch (e) {}
+    }
+
+    function cycleZoom(mode) {
+      zoomLevel = zoomLevel === 1.0 ? 1.5 : zoomLevel === 1.5 ? 2.0 : 1.0;
+      const btn = document.getElementById('zoomBtn-' + mode);
+      if (btn) btn.textContent = `🔍 ซูม: ${zoomLevel.toFixed(1)}x`;
+
+      const video = document.getElementById('video-' + mode);
+      let hwZoomApplied = false;
+
+      if (currentStream) {
+        const track = currentStream.getVideoTracks()[0];
+        if (track && track.getCapabilities && track.applyConstraints) {
+          try {
+            const caps = track.getCapabilities();
+            if (caps.zoom) {
+              const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, zoomLevel));
+              track.applyConstraints({ advanced: [{ zoom: targetZoom }] }).catch(() => {});
+              hwZoomApplied = true;
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (video) {
+        video.style.transform = hwZoomApplied ? 'scale(1)' : `scale(${zoomLevel})`;
+      }
+    }
+
     function stopActiveCamera() {
       if (scanTimer) {
         clearInterval(scanTimer);
@@ -764,17 +903,22 @@
         } catch (e) {}
         currentStream = null;
       }
+      zoomLevel = 1.0;
       ['ddsheet', 'picking', 'stock'].forEach(m => {
         const wrap = document.getElementById('camWrap-' + m);
         const video = document.getElementById('video-' + m);
+        const btn = document.getElementById('zoomBtn-' + m);
         if (wrap) wrap.classList.add('hidden');
-        if (video) video.srcObject = null;
+        if (video) {
+          video.srcObject = null;
+          video.style.transform = 'scale(1)';
+        }
+        if (btn) btn.textContent = '🔍 ซูม: 1.0x';
       });
       activeCameraMode = null;
     }
 
     async function startCamera(mode) {
-      // กดปุ่มเดิมซ้ำ = ปิดกล้องทันที
       if (activeCameraMode === mode) {
         stopActiveCamera();
         return;
@@ -791,6 +935,9 @@
       const video = document.getElementById('video-' + mode);
       wrap.classList.remove('hidden');
       activeCameraMode = mode;
+
+      // เลื่อนหน้าจอจัดกล่องกล้องให้อยู่ตรงกลางหน้าจอทันทีที่กดปุ่ม
+      wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
       showToast('📷 กำลังเปิดกล้อง...', 'info');
 
       try {
@@ -804,7 +951,6 @@
           stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         }
 
-        // กรณีผู้ใช้กดปิดไปก่อนกล้องโหลดเสร็จ
         if (activeCameraMode !== mode) {
           stream.getTracks().forEach(t => t.stop());
           return;
@@ -814,6 +960,15 @@
         video.srcObject = stream;
         await video.play();
 
+        // ล็อกโฟกัสเลนส์ไว้ตรงกลาง และจัดตำแหน่งกล้องให้อยู่กลางหน้าจออีกครั้งหลังวิดีโอแสดงผล
+        const track = stream.getVideoTracks()[0];
+        applyCenterOpticalFocus(track);
+        setTimeout(() => {
+          if (activeCameraMode === mode) {
+            wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 150);
+
         let busyFrame = false;
         scanTimer = setInterval(async () => {
           if (busyFrame || !currentStream || activeCameraMode !== mode) return;
@@ -821,25 +976,53 @@
 
           busyFrame = true;
           try {
-            // 1. ใช้ Google Chrome BarcodeDetector (อ่านทั้ง QR และ Barcode แท่ง 1D ได้เหมือน Google Lens)
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+
+            // ตัดภาพเฉพาะโซนตรงกลาง (Center ROI) เพื่อให้อ่านเฉพาะรหัสที่เล็งในกรอบกลางเท่านั้น
+            const effZoom = video.style.transform && video.style.transform !== 'scale(1)' ? zoomLevel : 1.0;
+            const cropRatio = 0.65 / effZoom;
+            const cropW = Math.max(160, Math.round(vw * cropRatio));
+            const cropH = Math.max(160, Math.round(vh * cropRatio));
+            const cropX = Math.max(0, Math.round((vw - cropW) / 2));
+            const cropY = Math.max(0, Math.round((vh - cropH) / 2));
+
+            const scale = Math.min(1, 560 / Math.max(cropW, cropH));
+            offscreenCanvas.width = Math.round(cropW * scale);
+            offscreenCanvas.height = Math.round(cropH * scale);
+            offscreenCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
+
+            // 1. ใช้ Google Chrome BarcodeDetector อ่านจากภาพครอปตรงกลาง (เลือกรหัสที่ใกล้จุดศูนย์กลางที่สุด)
             if (nativeDetector) {
-              const codes = await nativeDetector.detect(video);
-              if (codes && codes.length > 0 && codes[0].rawValue) {
-                const found = codes[0].rawValue;
-                stopActiveCamera();
-                applyDecodedResult(mode, found);
-                return;
+              const codes = await nativeDetector.detect(offscreenCanvas);
+              if (codes && codes.length > 0) {
+                const cx = offscreenCanvas.width / 2;
+                const cy = offscreenCanvas.height / 2;
+                let best = codes[0];
+                if (codes.length > 1) {
+                  let minDist = Infinity;
+                  for (const c of codes) {
+                    if (!c.rawValue || !c.boundingBox) continue;
+                    const bx = c.boundingBox.x + c.boundingBox.width / 2;
+                    const by = c.boundingBox.y + c.boundingBox.height / 2;
+                    const dist = Math.hypot(bx - cx, by - cy);
+                    if (dist < minDist) {
+                      minDist = dist;
+                      best = c;
+                    }
+                  }
+                }
+                if (best && best.rawValue) {
+                  const found = best.rawValue;
+                  stopActiveCamera();
+                  applyDecodedResult(mode, found);
+                  return;
+                }
               }
             }
 
-            // 2. Fallback ด้วย jsQR (สำหรับ iPhone Safari / เบราว์เซอร์ที่ไม่มี BarcodeDetector)
+            // 2. Fallback ด้วย jsQR จากภาพครอปตรงกลาง
             if (typeof jsQR !== 'undefined') {
-              const vw = video.videoWidth;
-              const vh = video.videoHeight;
-              const scale = Math.min(1, 640 / Math.max(vw, vh));
-              offscreenCanvas.width = Math.round(vw * scale);
-              offscreenCanvas.height = Math.round(vh * scale);
-              offscreenCtx.drawImage(video, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
               const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
               const qrCode = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: 'dontInvert' });
               if (qrCode && qrCode.data) {
@@ -853,7 +1036,7 @@
           } finally {
             busyFrame = false;
           }
-        }, 150);
+        }, 140);
       } catch (err) {
         stopActiveCamera();
         const reason = err && err.name === 'NotFoundError'
