@@ -5,18 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vehicle Accessory Dispatch & Stock System</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script>
-    if (typeof Html5Qrcode === 'undefined') {
-      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"><\/script>');
-    }
-  </script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     @media print {
       header, #navTabs, #tabScan, #tabStock, #tabUpload, #statusToast, .no-print { display: none !important; }
       #tabQR { display: block !important; max-width: 100% !important; padding: 0 !important; }
       body { background: white !important; }
+    }
+    .scanner-box {
+      position: relative;
+      width: 100%;
+      max-height: 340px;
+      background: #000;
+      overflow: hidden;
+      border-radius: 0.5rem;
+    }
+    .scanner-box video {
+      width: 100%;
+      height: 100%;
+      max-height: 340px;
+      object-fit: cover;
+      display: block;
+    }
+    .scanner-reticle {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .scanner-reticle-box {
+      width: 220px;
+      height: 160px;
+      border: 3px solid #34d399;
+      border-radius: 12px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
     }
   </style>
 </head>
@@ -84,7 +109,10 @@
         <button type="button" onclick="startCamera('ddsheet')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-4 rounded-lg shrink-0">📷</button>
       </div>
       <div id="camWrap-ddsheet" class="hidden mt-2 space-y-2">
-        <div id="reader-ddsheet" class="rounded-lg overflow-hidden border-2 border-blue-500 bg-black"></div>
+        <div class="scanner-box border-2 border-blue-500">
+          <video id="video-ddsheet" autoplay playsinline muted></video>
+          <div class="scanner-reticle"><div class="scanner-reticle-box"></div></div>
+        </div>
         <button type="button" onclick="stopActiveCamera()" class="w-full py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
       </div>
       <p id="scanLoading" class="hidden text-sm text-blue-600 font-bold">⏳ กำลังค้นหาข้อมูล...</p>
@@ -115,7 +143,10 @@
           <button type="button" onclick="startCamera('picking')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-4 rounded-lg shrink-0">📷</button>
         </div>
         <div id="camWrap-picking" class="hidden mt-2 space-y-2">
-          <div id="reader-picking" class="rounded-lg overflow-hidden border-2 border-indigo-500 bg-black"></div>
+          <div class="scanner-box border-2 border-indigo-500">
+            <video id="video-picking" autoplay playsinline muted></video>
+            <div class="scanner-reticle"><div class="scanner-reticle-box"></div></div>
+          </div>
           <button type="button" onclick="stopActiveCamera()" class="w-full py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
         </div>
         <div id="pickingBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
@@ -162,7 +193,10 @@
           <button type="button" onclick="startCamera('stock')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-4 rounded-lg shrink-0">📷</button>
         </div>
         <div id="camWrap-stock" class="hidden mt-2 space-y-2">
-          <div id="reader-stock" class="rounded-lg overflow-hidden border-2 border-amber-500 bg-black"></div>
+          <div class="scanner-box border-2 border-amber-500">
+            <video id="video-stock" autoplay playsinline muted></video>
+            <div class="scanner-reticle"><div class="scanner-reticle-box"></div></div>
+          </div>
           <button type="button" onclick="stopActiveCamera()" class="w-full py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
         </div>
         <div id="stockMsgBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
@@ -247,16 +281,32 @@
     let currentVehicle = null;
     let pickingMatched = false;
     let sessionDeductedLogs = [];
-    let html5QrCode = null;
     let activeCameraMode = null;
-    let cameraLock = false;
+    let currentStream = null;
+    let scanTimer = null;
+    let nativeDetector = null;
     let qrRendered = false;
     let voiceRate = 0.5;
 
-    window.addEventListener('DOMContentLoaded', () => {
+    // เตรียม Google Chrome Native BarcodeDetector (ระบบเดียวกับ Google Lens)
+    async function initBarcodeEngine() {
+      if ('BarcodeDetector' in window) {
+        try {
+          const formats = await BarcodeDetector.getSupportedFormats();
+          nativeDetector = new BarcodeDetector({ formats });
+        } catch (e) {
+          try {
+            nativeDetector = new BarcodeDetector();
+          } catch (e2) {}
+        }
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await initBarcodeEngine();
       const badge = document.getElementById('jsReadyBadge');
       if (badge) {
-        badge.textContent = '✓ ระบบพร้อมใช้งาน';
+        badge.textContent = nativeDetector ? '✓ พร้อมใช้งาน (Google Lens Engine)' : '✓ ระบบพร้อมใช้งาน';
         badge.className = 'text-xs bg-emerald-600 text-white px-2 py-0.5 rounded font-bold';
       }
     });
@@ -375,8 +425,8 @@
       }
     }
 
-    async function switchTab(tab) {
-      await stopActiveCamera();
+    function switchTab(tab) {
+      stopActiveCamera();
       const map = { scan: 'Scan', stock: 'Stock', qr: 'QR', upload: 'Upload' };
       Object.keys(map).forEach(k => {
         document.getElementById('tab' + map[k]).classList.toggle('hidden', k !== tab);
@@ -388,8 +438,8 @@
       if (tab === 'qr') renderAllQRCodes();
     }
 
-    async function resetWorkflow() {
-      await stopActiveCamera();
+    function resetWorkflow() {
+      stopActiveCamera();
       currentVehicle = null;
       pickingMatched = false;
       sessionDeductedLogs = [];
@@ -683,8 +733,11 @@
     }
 
     // ==========================================
-    // ระบบกล้องเดี่ยว (ป้องกัน State ซ้อน & คืนสิทธิ์กล้อง 100%)
+    // ระบบกล้อง Native HTML5 + Google BarcodeDetector (ไม่มี State ค้าง 100%)
     // ==========================================
+    const offscreenCanvas = document.createElement('canvas');
+    const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+
     function applyDecodedResult(mode, decodedText) {
       const clean = String(decodedText || '').trim();
       if (!clean) return;
@@ -700,98 +753,115 @@
       }
     }
 
-    async function stopActiveCamera() {
-      const scanner = html5QrCode;
-      html5QrCode = null;
-      activeCameraMode = null;
-
-      if (scanner) {
-        try {
-          const state = scanner.getState ? scanner.getState() : 2;
-          if (state === 2 || state === 3) {
-            await scanner.stop();
-          }
-        } catch (e) {}
-        try {
-          await scanner.clear();
-        } catch (e) {}
+    function stopActiveCamera() {
+      if (scanTimer) {
+        clearInterval(scanTimer);
+        scanTimer = null;
       }
-
-      document.querySelectorAll('video').forEach(v => {
+      if (currentStream) {
         try {
-          if (v.srcObject) {
-            v.srcObject.getTracks().forEach(t => t.stop());
-            v.srcObject = null;
-          }
+          currentStream.getTracks().forEach(track => track.stop());
         } catch (e) {}
-      });
-
+        currentStream = null;
+      }
       ['ddsheet', 'picking', 'stock'].forEach(m => {
         const wrap = document.getElementById('camWrap-' + m);
-        const reader = document.getElementById('reader-' + m);
+        const video = document.getElementById('video-' + m);
         if (wrap) wrap.classList.add('hidden');
-        if (reader) reader.innerHTML = '';
+        if (video) video.srcObject = null;
       });
+      activeCameraMode = null;
     }
 
     async function startCamera(mode) {
-      if (cameraLock) return;
-      if (typeof Html5Qrcode === 'undefined') {
-        showToast('✕ โหลดระบบกล้องไม่สำเร็จ กรุณาเช็กอินเทอร์เน็ตแล้วรีเฟรชหน้าเว็บ', 'error');
+      // กดปุ่มเดิมซ้ำ = ปิดกล้องทันที
+      if (activeCameraMode === mode) {
+        stopActiveCamera();
         return;
       }
 
-      cameraLock = true;
+      stopActiveCamera();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('✕ เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง (ต้องเปิดผ่าน HTTPS บน Chrome หรือ Safari)', 'error');
+        return;
+      }
+
+      const wrap = document.getElementById('camWrap-' + mode);
+      const video = document.getElementById('video-' + mode);
+      wrap.classList.remove('hidden');
+      activeCameraMode = mode;
+      showToast('📷 กำลังเปิดกล้อง...', 'info');
+
       try {
-        // กดปุ่มเดิมซ้ำ = ปิดกล้อง
-        if (activeCameraMode === mode) {
-          await stopActiveCamera();
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        } catch (e1) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+
+        // กรณีผู้ใช้กดปิดไปก่อนกล้องโหลดเสร็จ
+        if (activeCameraMode !== mode) {
+          stream.getTracks().forEach(t => t.stop());
           return;
         }
 
-        // ปิดกล้องเดิมให้เรียบร้อยก่อนเสมอ
-        await stopActiveCamera();
-        await new Promise(r => setTimeout(r, 300));
+        currentStream = stream;
+        video.srcObject = stream;
+        await video.play();
 
-        const wrap = document.getElementById('camWrap-' + mode);
-        const readerId = 'reader-' + mode;
-        wrap.classList.remove('hidden');
-        activeCameraMode = mode;
-        showToast('📷 กำลังเปิดกล้อง...', 'info');
+        let busyFrame = false;
+        scanTimer = setInterval(async () => {
+          if (busyFrame || !currentStream || activeCameraMode !== mode) return;
+          if (video.readyState < 2 || video.videoWidth === 0) return;
 
-        const scanner = new Html5Qrcode(readerId, {
-          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-          verbose: false
-        });
-        html5QrCode = scanner;
-
-        let handled = false;
-        const onSuccess = (decodedText) => {
-          if (handled) return;
-          handled = true;
-          // หน่วง 50ms ให้ loop ภายในของ html5-qrcode จบรอบก่อนสั่ง stop()
-          setTimeout(async () => {
-            cameraLock = true;
-            try {
-              await stopActiveCamera();
-            } finally {
-              cameraLock = false;
+          busyFrame = true;
+          try {
+            // 1. ใช้ Google Chrome BarcodeDetector (อ่านทั้ง QR และ Barcode แท่ง 1D ได้เหมือน Google Lens)
+            if (nativeDetector) {
+              const codes = await nativeDetector.detect(video);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                const found = codes[0].rawValue;
+                stopActiveCamera();
+                applyDecodedResult(mode, found);
+                return;
+              }
             }
-            applyDecodedResult(mode, decodedText);
-          }, 50);
-        };
 
-        await scanner.start(
-          { facingMode: 'environment' },
-          { fps: 12, qrbox: 240 },
-          onSuccess,
-          () => {}
-        );
+            // 2. Fallback ด้วย jsQR (สำหรับ iPhone Safari / เบราว์เซอร์ที่ไม่มี BarcodeDetector)
+            if (typeof jsQR !== 'undefined') {
+              const vw = video.videoWidth;
+              const vh = video.videoHeight;
+              const scale = Math.min(1, 640 / Math.max(vw, vh));
+              offscreenCanvas.width = Math.round(vw * scale);
+              offscreenCanvas.height = Math.round(vh * scale);
+              offscreenCtx.drawImage(video, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
+              const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
+              const qrCode = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: 'dontInvert' });
+              if (qrCode && qrCode.data) {
+                const found = qrCode.data;
+                stopActiveCamera();
+                applyDecodedResult(mode, found);
+                return;
+              }
+            }
+          } catch (err) {
+          } finally {
+            busyFrame = false;
+          }
+        }, 150);
       } catch (err) {
-        await stopActiveCamera();
-        showToast('✕ เปิดกล้องไม่สำเร็จ: ' + err, 'error');
-      } finally {
-        cameraLock = false;
+        stopActiveCamera();
+        const reason = err && err.name === 'NotFoundError'
+          ? 'ไม่พบกล้องในอุปกรณ์นี้ (หากใช้คอมพิวเตอร์ตั้งโต๊ะ ให้พิมพ์รหัสหรือยิง Barcode แทน)'
+          : err && err.name === 'NotAllowedError'
+          ? 'กรุณากด อนุญาต (Allow) ให้เว็บเข้าถึงกล้อง'
+          : (err.message || err);
+        showToast('✕ เปิดกล้องไม่สำเร็จ: ' + reason, 'error');
       }
     }
   </script>
