@@ -59,6 +59,10 @@
     </button>
   </div>
 
+  <!-- Hidden file input สำหรับโหมดถ่ายรูปสแกนความละเอียดสูง (สไตล์ Google Lens) -->
+  <input id="photoCaptureInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoCapture(this)" />
+  <div id="qr-file-temp" class="hidden"></div>
+
   <!-- TAB 1: SCANNER WORKFLOW (5 STEPS) -->
   <main id="tabScan" class="max-w-5xl mx-auto p-4 space-y-4">
 
@@ -68,14 +72,18 @@
         <h2 class="font-bold text-blue-900 text-base md:text-lg">ขั้นตอนที่ 1: Please Scan DD-Sheet (VIN / Engine No.)</h2>
         <button onclick="resetWorkflow()" class="text-xs text-slate-500 hover:text-red-600 underline">🔄 เริ่มคันใหม่</button>
       </div>
-      <div class="flex gap-2">
+      <div class="flex gap-1.5 md:gap-2">
         <input id="ddSheetInput" type="text" placeholder="Scan QR / Barcode บน DD-Sheet..."
           class="flex-1 min-w-0 border-2 border-slate-300 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-blue-500 outline-none"
           onkeypress="if(event.key==='Enter') scanDDSheet()" />
-        <button onclick="scanDDSheet()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold px-4 md:px-5 rounded-lg shrink-0">ค้นหา</button>
-        <button onclick="startCamera('ddsheet')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-3.5 md:px-4 rounded-lg shrink-0">📷</button>
+        <button onclick="scanDDSheet()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold px-3.5 md:px-5 rounded-lg shrink-0">ค้นหา</button>
+        <button onclick="startCamera('ddsheet')" title="สแกนกล้องสด" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-3 md:px-4 rounded-lg shrink-0">📷</button>
+        <button onclick="triggerPhotoScan('ddsheet')" title="ถ่ายรูปสแกน (ชัดพิเศษ)" class="bg-teal-600 hover:bg-teal-700 active:scale-95 text-white px-3 rounded-lg shrink-0 text-sm font-bold">📸</button>
       </div>
-      <div id="reader-ddsheet" class="hidden mt-2 rounded-lg overflow-hidden border-2 border-blue-400"></div>
+      <div id="camWrap-ddsheet" class="hidden mt-2 space-y-2">
+        <div id="reader-ddsheet" class="rounded-lg overflow-hidden border-2 border-blue-500 bg-black"></div>
+        <button onclick="stopActiveCamera()" class="w-full py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
+      </div>
       <p id="scanLoading" class="hidden text-sm text-blue-600 font-bold">⏳ กำลังค้นหาข้อมูล...</p>
     </section>
 
@@ -96,14 +104,18 @@
           <h3 class="font-bold text-indigo-800 text-base md:text-lg">ขั้นตอนที่ 2: Please Scan Picking Slip (ตรวจสอบเทียบกับ DD-Sheet)</h3>
           <span id="badgeStep2" class="text-xs font-bold px-2.5 py-1 rounded bg-indigo-100 text-indigo-800">รอ Scan</span>
         </div>
-        <div class="flex gap-2">
+        <div class="flex gap-1.5 md:gap-2">
           <input id="pickingInput" type="text" placeholder="Scan Barcode / QR บน Picking Slip..."
             class="flex-1 min-w-0 border-2 border-indigo-400 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-indigo-600 outline-none"
             onkeypress="if(event.key==='Enter') verifyPickingSlip()" />
-          <button onclick="verifyPickingSlip()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold px-4 md:px-5 rounded-lg shrink-0">ตรวจสอบ</button>
-          <button onclick="startCamera('picking')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-3.5 md:px-4 rounded-lg shrink-0">📷</button>
+          <button onclick="verifyPickingSlip()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold px-3.5 md:px-5 rounded-lg shrink-0">ตรวจสอบ</button>
+          <button onclick="startCamera('picking')" title="สแกนกล้องสด" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-3 md:px-4 rounded-lg shrink-0">📷</button>
+          <button onclick="triggerPhotoScan('picking')" title="ถ่ายรูปสแกน (ชัดพิเศษ)" class="bg-teal-600 hover:bg-teal-700 active:scale-95 text-white px-3 rounded-lg shrink-0 text-sm font-bold">📸</button>
         </div>
-        <div id="reader-picking" class="hidden mt-2 rounded-lg overflow-hidden border-2 border-indigo-400"></div>
+        <div id="camWrap-picking" class="hidden mt-2 space-y-2">
+          <div id="reader-picking" class="rounded-lg overflow-hidden border-2 border-indigo-500 bg-black"></div>
+          <button onclick="stopActiveCamera()" class="w-full py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
+        </div>
         <div id="pickingBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
       </div>
 
@@ -140,14 +152,18 @@
       <!-- Step 4: Scan At Rack -->
       <div id="step4Section" class="hidden pt-4 border-t border-slate-200 space-y-3">
         <h3 class="font-bold text-amber-800 text-base md:text-lg">ขั้นตอนที่ 4: Scan At Rack (สแกน QR PO No. เพื่อตัด Stock)</h3>
-        <div class="flex gap-2">
+        <div class="flex gap-1.5 md:gap-2">
           <input id="stockScanInput" type="text" placeholder="Scan QR Code PO No. ที่ชั้นวางอุปกรณ์..."
             class="flex-1 min-w-0 border-2 border-amber-400 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-amber-600 outline-none"
             onkeypress="if(event.key==='Enter') scanStockItem()" />
-          <button onclick="scanStockItem()" class="bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold px-4 md:px-5 rounded-lg shrink-0">ตัด Stock</button>
-          <button onclick="startCamera('stock')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-3.5 md:px-4 rounded-lg shrink-0">📷</button>
+          <button onclick="scanStockItem()" class="bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold px-3.5 md:px-5 rounded-lg shrink-0">ตัด Stock</button>
+          <button onclick="startCamera('stock')" title="สแกนกล้องสด" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-3 md:px-4 rounded-lg shrink-0">📷</button>
+          <button onclick="triggerPhotoScan('stock')" title="ถ่ายรูปสแกน (ชัดพิเศษ)" class="bg-teal-600 hover:bg-teal-700 active:scale-95 text-white px-3 rounded-lg shrink-0 text-sm font-bold">📸</button>
         </div>
-        <div id="reader-stock" class="hidden mt-2 rounded-lg overflow-hidden border-2 border-amber-400"></div>
+        <div id="camWrap-stock" class="hidden mt-2 space-y-2">
+          <div id="reader-stock" class="rounded-lg overflow-hidden border-2 border-amber-500 bg-black"></div>
+          <button onclick="stopActiveCamera()" class="w-full py-2 bg-red-600 text-white rounded-lg text-sm font-bold">❌ ปิดกล้อง</button>
+        </div>
         <div id="stockMsgBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
       </div>
 
@@ -231,6 +247,8 @@
     let pickingMatched = false;
     let sessionDeductedLogs = [];
     let html5QrCode = null;
+    let activeCameraMode = null;
+    let photoScanMode = null;
     let qrRendered = false;
     let voiceRate = 0.5;
 
@@ -349,6 +367,7 @@
     }
 
     function switchTab(tab) {
+      stopActiveCamera();
       const map = { scan: 'Scan', stock: 'Stock', qr: 'QR', upload: 'Upload' };
       Object.keys(map).forEach(k => {
         document.getElementById('tab' + map[k]).classList.toggle('hidden', k !== tab);
@@ -361,6 +380,7 @@
     }
 
     function resetWorkflow() {
+      stopActiveCamera();
       currentVehicle = null;
       pickingMatched = false;
       sessionDeductedLogs = [];
@@ -450,6 +470,7 @@
         document.getElementById('resBom').textContent = `BOM: ${currentVehicle.bomPrefix}`;
 
         playBeep('ok');
+        showToast('✓ พบข้อมูลรถ ' + currentVehicle.engine + ' กรุณาสแกน Picking Slip ในขั้นตอนที่ 2', 'ok');
         speakEnglish(`D D sheet scanned. Engine number ${spellEngine(currentVehicle.engine)}. Please scan picking slip.`);
         document.getElementById('pickingInput').focus();
       } catch (err) {
@@ -471,9 +492,11 @@
       const banner = document.getElementById('pickingBanner');
       banner.classList.remove('hidden');
 
-      if (scanned !== vin && scanned !== eng) {
+      const isMatch = (scanned === vin || scanned === eng || (scanned.length >= 6 && (vin.includes(scanned) || eng.includes(scanned))));
+
+      if (!isMatch) {
         banner.className = 'p-3 rounded-lg text-sm font-bold bg-red-100 text-red-800';
-        banner.textContent = '✕ รหัส Picking Slip ไม่ตรงกับ DD-Sheet กรุณาตรวจสอบอีกครั้ง (Mismatch)';
+        banner.textContent = `✕ รหัส Picking Slip (${scanned}) ไม่ตรงกับ DD-Sheet (${vin} / ${eng})`;
         playBeep('error');
         speakEnglish('Mismatch. Picking slip does not match D D sheet. Please check again.');
         document.getElementById('pickingInput').value = '';
@@ -509,6 +532,7 @@
         await completeProcess(`Picking slip matched. Engine number ${spellEngine(currentVehicle.engine)}. ${reqSpeech}. Completed process. All data is correct.`);
       } else {
         document.getElementById('step4Section').classList.remove('hidden');
+        showToast('✓ ยืนยัน Picking Slip สำเร็จ! สแกน PO ที่ Rack ในขั้นตอนที่ 4 ต่อได้เลย', 'ok');
         speakEnglish(`Picking slip matched. Engine number ${spellEngine(currentVehicle.engine)}. Required items: ${reqSpeech}. Please scan at rack.`);
         document.getElementById('stockScanInput').focus();
       }
@@ -586,9 +610,9 @@
         : `<p class="font-bold text-slate-700">รถคันนี้ (${currentVehicle.engine}) ไม่มีการติดตั้งอุปกรณ์เสริม (No install Accessories)</p>`;
 
       document.getElementById('step5Section').classList.remove('hidden');
+      showToast('🎉 Completed Process! บันทึกและตัด Stock ครบทุกรายการแล้ว', 'ok');
       speakEnglish(speechMessage);
       document.getElementById('ddSheetInput').value = '';
-      document.getElementById('ddSheetInput').focus();
     }
 
     async function loadStockTable() {
@@ -649,35 +673,135 @@
       }
     }
 
-    function startCamera(mode) {
+    // ==========================================
+    // ระบบกล้องสแกน (Google BarcodeDetector + Smart Camera Switch)
+    // ==========================================
+    function applyDecodedResult(mode, decodedText) {
+      const clean = String(decodedText || '').trim();
+      if (!clean) return;
+      if (mode === 'ddsheet') {
+        document.getElementById('ddSheetInput').value = clean;
+        scanDDSheet();
+      } else if (mode === 'picking') {
+        document.getElementById('pickingInput').value = clean;
+        verifyPickingSlip();
+      } else {
+        document.getElementById('stockScanInput').value = clean;
+        scanStockItem();
+      }
+    }
+
+    async function stopActiveCamera() {
+      ['ddsheet', 'picking', 'stock'].forEach(m => {
+        const wrap = document.getElementById('camWrap-' + m);
+        if (wrap) wrap.classList.add('hidden');
+      });
+      if (html5QrCode) {
+        try {
+          if (html5QrCode.isScanning) {
+            await html5QrCode.stop();
+          }
+          await html5QrCode.clear();
+        } catch (e) {}
+        html5QrCode = null;
+      }
+      activeCameraMode = null;
+    }
+
+    async function startCamera(mode) {
       if (typeof Html5Qrcode === 'undefined') {
-        showToast('✕ โหลดระบบกล้องไม่สำเร็จ กรุณาเช็กเน็ตหรือปิด VPN แล้วรีเฟรชหน้าเว็บ', 'error');
+        showToast('✕ โหลดระบบกล้องไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ', 'error');
         return;
       }
-      const readerId = 'reader-' + mode;
-      const el = document.getElementById(readerId);
-      el.classList.remove('hidden');
-      showToast('📷 กำลังเปิดกล้อง... หากมีหน้าต่างถามสิทธิ์ให้กด อนุญาต (Allow)', 'info');
 
-      if (html5QrCode) {
-        html5QrCode.stop().catch(() => {});
+      // หากกดปุ่มกล้องเดิมซ้ำ ให้ปิดกล้อง
+      if (activeCameraMode === mode && html5QrCode && html5QrCode.isScanning) {
+        await stopActiveCamera();
+        return;
       }
-      html5QrCode = new Html5Qrcode(readerId);
-      html5QrCode.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 240, height: 240 } },
-        (decodedText) => {
-          html5QrCode.stop().catch(() => {});
-          el.classList.add('hidden');
-          if (mode === 'ddsheet') { document.getElementById('ddSheetInput').value = decodedText; scanDDSheet(); }
-          else if (mode === 'picking') { document.getElementById('pickingInput').value = decodedText; verifyPickingSlip(); }
-          else { document.getElementById('stockScanInput').value = decodedText; scanStockItem(); }
-        },
-        () => {}
-      ).catch((err) => {
-        el.classList.add('hidden');
-        showToast('✕ เปิดกล้องไม่สำเร็จ: ' + err + ' (กรุณาเช็กการอนุญาตกล้องในตั้งค่า Chrome)', 'error');
+
+      // รอปิดกล้องตัวเก่าให้เสร็จสมบูรณ์ก่อนเปิดกล้องใหม่ (แก้ปัญหา Step 2 กล้องค้าง)
+      await stopActiveCamera();
+
+      const wrap = document.getElementById('camWrap-' + mode);
+      const readerId = 'reader-' + mode;
+      wrap.classList.remove('hidden');
+      activeCameraMode = mode;
+      showToast('📷 กำลังเปิดกล้อง... (รองรับทั้ง QR Code และ Barcode)', 'info');
+
+      html5QrCode = new Html5Qrcode(readerId, {
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false
       });
+
+      const scanConfig = {
+        fps: 15,
+        qrbox: (vw, vh) => {
+          const size = Math.min(vw, vh, 260);
+          return { width: size, height: Math.round(size * 0.75) };
+        }
+      };
+
+      const onSuccess = async (decodedText) => {
+        await stopActiveCamera();
+        applyDecodedResult(mode, decodedText);
+      };
+
+      try {
+        await html5QrCode.start({ facingMode: { ideal: 'environment' } }, scanConfig, onSuccess, () => {});
+      } catch (err1) {
+        try {
+          const cams = await Html5Qrcode.getCameras();
+          if (cams && cams.length > 0) {
+            const backCam = cams.find(c => /back|rear|environment/i.test(c.label)) || cams[cams.length - 1];
+            await html5QrCode.start(backCam.id, scanConfig, onSuccess, () => {});
+          } else {
+            throw err1;
+          }
+        } catch (err2) {
+          await stopActiveCamera();
+          showToast('✕ ไม่พบกล้องบนอุปกรณ์นี้ หรือไม่ได้อนุญาตสิทธิ์กล้อง (ลองกดปุ่ม 📸 ถ่ายรูป หรือพิมพ์รหัสแทนได้)', 'error');
+        }
+      }
+    }
+
+    // โหมดถ่ายรูปสแกน (เปิดกล้องหลักของมือถือแบบ Google Lens)
+    function triggerPhotoScan(mode) {
+      stopActiveCamera();
+      photoScanMode = mode;
+      const inp = document.getElementById('photoCaptureInput');
+      inp.value = '';
+      inp.click();
+    }
+
+    async function handlePhotoCapture(input) {
+      const file = input.files && input.files[0];
+      if (!file || !photoScanMode) return;
+      const mode = photoScanMode;
+      showToast('🔍 กำลังอ่านรหัสจากภาพด้วยระบบ Google BarcodeDetector...', 'info');
+
+      try {
+        // 1. ลองใช้ Google Chrome Native BarcodeDetector (เครื่องยนต์เดียวกับ Google Lens)
+        if ('BarcodeDetector' in window) {
+          const detector = new BarcodeDetector();
+          const bitmap = await createImageBitmap(file);
+          const barcodes = await detector.detect(bitmap);
+          if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+            applyDecodedResult(mode, barcodes[0].rawValue);
+            return;
+          }
+        }
+        // 2. Fallback ด้วย Html5Qrcode.scanFile
+        const fileScanner = new Html5Qrcode('qr-file-temp', {
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+          verbose: false
+        });
+        const decodedText = await fileScanner.scanFile(file, false);
+        fileScanner.clear();
+        applyDecodedResult(mode, decodedText);
+      } catch (e) {
+        showToast('✕ อ่านรหัสจากภาพไม่สำเร็จ กรุณาถ่ายให้เห็น QR/Barcode ชัดๆ หรือพิมพ์รหัสในช่อง', 'error');
+      }
     }
   </script>
 </body>
