@@ -249,11 +249,10 @@
     let sessionDeductedLogs = [];
     let html5QrCode = null;
     let activeCameraMode = null;
-    let cameraBusy = false;
+    let cameraLock = false;
     let qrRendered = false;
     let voiceRate = 0.5;
 
-    // ยืนยันว่า JavaScript โหลดครบสมบูรณ์
     window.addEventListener('DOMContentLoaded', () => {
       const badge = document.getElementById('jsReadyBadge');
       if (badge) {
@@ -480,7 +479,7 @@
         document.getElementById('resBom').textContent = `BOM: ${currentVehicle.bomPrefix}`;
 
         playBeep('ok');
-        showToast('✓ พบข้อมูลรถ ' + currentVehicle.engine + ' กรุณาสแกน Picking Slip ในขั้นตอนที่ 2', 'ok');
+        showToast('✓ พบข้อมูลรถ ' + currentVehicle.engine + ' กรุณากด 📷 ในขั้นตอนที่ 2 เพื่อสแกน Picking Slip', 'ok');
         speakEnglish(`D D sheet scanned. Engine number ${spellEngine(currentVehicle.engine)}. Please scan picking slip.`);
         document.getElementById('pickingInput').focus();
       } catch (err) {
@@ -684,7 +683,7 @@
     }
 
     // ==========================================
-    // ระบบกล้องเดี่ยว (คืนสิทธิ์กล้องสมบูรณ์ทุกขั้นตอน)
+    // ระบบกล้องเดี่ยว (ป้องกัน State ซ้อน & คืนสิทธิ์กล้อง 100%)
     // ==========================================
     function applyDecodedResult(mode, decodedText) {
       const clean = String(decodedText || '').trim();
@@ -702,10 +701,20 @@
     }
 
     async function stopActiveCamera() {
-      if (html5QrCode) {
-        try { await html5QrCode.stop(); } catch (e) {}
-        try { await html5QrCode.clear(); } catch (e) {}
-        html5QrCode = null;
+      const scanner = html5QrCode;
+      html5QrCode = null;
+      activeCameraMode = null;
+
+      if (scanner) {
+        try {
+          const state = scanner.getState ? scanner.getState() : 2;
+          if (state === 2 || state === 3) {
+            await scanner.stop();
+          }
+        } catch (e) {}
+        try {
+          await scanner.clear();
+        } catch (e) {}
       }
 
       document.querySelectorAll('video').forEach(v => {
@@ -723,25 +732,26 @@
         if (wrap) wrap.classList.add('hidden');
         if (reader) reader.innerHTML = '';
       });
-      activeCameraMode = null;
     }
 
     async function startCamera(mode) {
-      if (cameraBusy) return;
+      if (cameraLock) return;
       if (typeof Html5Qrcode === 'undefined') {
         showToast('✕ โหลดระบบกล้องไม่สำเร็จ กรุณาเช็กอินเทอร์เน็ตแล้วรีเฟรชหน้าเว็บ', 'error');
         return;
       }
 
-      cameraBusy = true;
+      cameraLock = true;
       try {
+        // กดปุ่มเดิมซ้ำ = ปิดกล้อง
         if (activeCameraMode === mode) {
           await stopActiveCamera();
           return;
         }
 
+        // ปิดกล้องเดิมให้เรียบร้อยก่อนเสมอ
         await stopActiveCamera();
-        await new Promise(r => setTimeout(r, 250));
+        await new Promise(r => setTimeout(r, 300));
 
         const wrap = document.getElementById('camWrap-' + mode);
         const readerId = 'reader-' + mode;
@@ -749,46 +759,39 @@
         activeCameraMode = mode;
         showToast('📷 กำลังเปิดกล้อง...', 'info');
 
-        html5QrCode = new Html5Qrcode(readerId, {
+        const scanner = new Html5Qrcode(readerId, {
           experimentalFeatures: { useBarCodeDetectorIfSupported: true },
           verbose: false
         });
+        html5QrCode = scanner;
 
-        const scanConfig = {
-          fps: 15,
-          qrbox: (vw, vh) => {
-            const size = Math.min(vw, vh, 260);
-            return { width: size, height: Math.round(size * 0.75) };
-          }
+        let handled = false;
+        const onSuccess = (decodedText) => {
+          if (handled) return;
+          handled = true;
+          // หน่วง 50ms ให้ loop ภายในของ html5-qrcode จบรอบก่อนสั่ง stop()
+          setTimeout(async () => {
+            cameraLock = true;
+            try {
+              await stopActiveCamera();
+            } finally {
+              cameraLock = false;
+            }
+            applyDecodedResult(mode, decodedText);
+          }, 50);
         };
 
-        const onSuccess = async (decodedText) => {
-          if (cameraBusy) return;
-          cameraBusy = true;
-          try {
-            await stopActiveCamera();
-          } finally {
-            cameraBusy = false;
-          }
-          applyDecodedResult(mode, decodedText);
-        };
-
-        try {
-          await html5QrCode.start({ facingMode: { ideal: 'environment' } }, scanConfig, onSuccess, () => {});
-        } catch (err1) {
-          const cams = await Html5Qrcode.getCameras();
-          if (cams && cams.length > 0) {
-            const backCam = cams.find(c => /back|rear|environment/i.test(c.label)) || cams[cams.length - 1];
-            await html5QrCode.start(backCam.id, scanConfig, onSuccess, () => {});
-          } else {
-            throw err1;
-          }
-        }
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 12, qrbox: 240 },
+          onSuccess,
+          () => {}
+        );
       } catch (err) {
         await stopActiveCamera();
-        showToast('✕ ไม่พบกล้องบนอุปกรณ์นี้ หรือไม่ได้อนุญาตสิทธิ์กล้อง (' + err + ')', 'error');
+        showToast('✕ เปิดกล้องไม่สำเร็จ: ' + err, 'error');
       } finally {
-        cameraBusy = false;
+        cameraLock = false;
       }
     }
   </script>
