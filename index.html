@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vehicle Accessory Dispatch & Stock System</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     @media print {
-      header, #navTabs, #tabScan, #tabStock, #tabUpload, .no-print { display: none !important; }
+      header, #navTabs, #tabScan, #tabStock, #tabUpload, #statusToast, .no-print { display: none !important; }
       #tabQR { display: block !important; max-width: 100% !important; padding: 0 !important; }
       body { background: white !important; }
     }
@@ -28,15 +28,20 @@
             oninput="updateRateLabel(this.value)" class="w-16 accent-emerald-400" />
           <span id="rateLabel" class="font-mono font-bold">0.5x</span>
         </div>
-        <button onclick="testVoice()" class="text-xs bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded font-bold">
+        <button onclick="testVoice()" class="text-xs bg-emerald-600 hover:bg-emerald-500 active:scale-95 px-3 py-1.5 rounded font-bold">
           🔊 ทดสอบเสียง
         </button>
-        <button onclick="openConfig()" class="text-xs bg-blue-700 hover:bg-blue-600 px-3 py-1.5 rounded">
+        <button onclick="openConfig()" class="text-xs bg-blue-700 hover:bg-blue-600 active:scale-95 px-3 py-1.5 rounded">
           ⚙️ API URL
         </button>
       </div>
     </div>
   </header>
+
+  <!-- แถบแจ้งเตือนสถานะการทำงาน -->
+  <div id="statusToast" class="hidden max-w-5xl mx-auto mt-3 px-4">
+    <div id="statusToastBox" class="p-3 rounded-lg text-sm font-bold shadow"></div>
+  </div>
 
   <!-- Navigation Tabs -->
   <div id="navTabs" class="max-w-5xl mx-auto mt-4 px-4 grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -65,13 +70,13 @@
       </div>
       <div class="flex gap-2">
         <input id="ddSheetInput" type="text" placeholder="Scan QR / Barcode บน DD-Sheet..."
-          class="flex-1 border-2 border-slate-300 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-blue-500 outline-none"
+          class="flex-1 min-w-0 border-2 border-slate-300 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-blue-500 outline-none"
           onkeypress="if(event.key==='Enter') scanDDSheet()" />
-        <button onclick="scanDDSheet()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 md:px-5 rounded-lg">ค้นหา</button>
-        <button onclick="startCamera('ddsheet')" class="bg-slate-700 hover:bg-slate-800 text-white px-3 md:px-4 rounded-lg">📷</button>
+        <button onclick="scanDDSheet()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold px-4 md:px-5 rounded-lg shrink-0">ค้นหา</button>
+        <button onclick="startCamera('ddsheet')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-3.5 md:px-4 rounded-lg shrink-0">📷</button>
       </div>
-      <div id="reader-ddsheet" class="hidden mt-2"></div>
-      <p id="scanLoading" class="hidden text-sm text-blue-600 font-bold">กำลังค้นหาข้อมูล...</p>
+      <div id="reader-ddsheet" class="hidden mt-2 rounded-lg overflow-hidden border-2 border-blue-400"></div>
+      <p id="scanLoading" class="hidden text-sm text-blue-600 font-bold">⏳ กำลังค้นหาข้อมูล...</p>
     </section>
 
     <!-- Vehicle Info & Step 2-5 -->
@@ -93,16 +98,16 @@
         </div>
         <div class="flex gap-2">
           <input id="pickingInput" type="text" placeholder="Scan Barcode / QR บน Picking Slip..."
-            class="flex-1 border-2 border-indigo-400 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-indigo-600 outline-none"
+            class="flex-1 min-w-0 border-2 border-indigo-400 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-indigo-600 outline-none"
             onkeypress="if(event.key==='Enter') verifyPickingSlip()" />
-          <button onclick="verifyPickingSlip()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 md:px-5 rounded-lg">ตรวจสอบ</button>
-          <button onclick="startCamera('picking')" class="bg-slate-700 hover:bg-slate-800 text-white px-3 md:px-4 rounded-lg">📷</button>
+          <button onclick="verifyPickingSlip()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold px-4 md:px-5 rounded-lg shrink-0">ตรวจสอบ</button>
+          <button onclick="startCamera('picking')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-3.5 md:px-4 rounded-lg shrink-0">📷</button>
         </div>
-        <div id="reader-picking" class="hidden mt-2"></div>
+        <div id="reader-picking" class="hidden mt-2 rounded-lg overflow-hidden border-2 border-indigo-400"></div>
         <div id="pickingBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
       </div>
 
-      <!-- Step 3: รายการที่ต้องจ่าย (แสดงเมื่อ Step 2 ตรงกัน) -->
+      <!-- Step 3: รายการที่ต้องจ่าย -->
       <div id="step3Section" class="hidden pt-4 border-t border-slate-200 space-y-3">
         <h3 class="font-bold text-blue-900 text-base md:text-lg">ขั้นตอนที่ 3: รายการอุปกรณ์ที่ต้องจ่ายสำหรับรถคันนี้</h3>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -132,17 +137,17 @@
         </div>
       </div>
 
-      <!-- Step 4: Scan At Rack (ตัด Stock + เสียงทวนรายการ) -->
+      <!-- Step 4: Scan At Rack -->
       <div id="step4Section" class="hidden pt-4 border-t border-slate-200 space-y-3">
         <h3 class="font-bold text-amber-800 text-base md:text-lg">ขั้นตอนที่ 4: Scan At Rack (สแกน QR PO No. เพื่อตัด Stock)</h3>
         <div class="flex gap-2">
           <input id="stockScanInput" type="text" placeholder="Scan QR Code PO No. ที่ชั้นวางอุปกรณ์..."
-            class="flex-1 border-2 border-amber-400 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-amber-600 outline-none"
+            class="flex-1 min-w-0 border-2 border-amber-400 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-amber-600 outline-none"
             onkeypress="if(event.key==='Enter') scanStockItem()" />
-          <button onclick="scanStockItem()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 md:px-5 rounded-lg">ตัด Stock</button>
-          <button onclick="startCamera('stock')" class="bg-slate-700 hover:bg-slate-800 text-white px-3 md:px-4 rounded-lg">📷</button>
+          <button onclick="scanStockItem()" class="bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold px-4 md:px-5 rounded-lg shrink-0">ตัด Stock</button>
+          <button onclick="startCamera('stock')" class="bg-slate-700 hover:bg-slate-800 active:scale-95 text-white px-3.5 md:px-4 rounded-lg shrink-0">📷</button>
         </div>
-        <div id="reader-stock" class="hidden mt-2"></div>
+        <div id="reader-stock" class="hidden mt-2 rounded-lg overflow-hidden border-2 border-amber-400"></div>
         <div id="stockMsgBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
       </div>
 
@@ -160,3 +165,520 @@
   <!-- TAB 2: STOCK DASHBOARD -->
   <main id="tabStock" class="hidden max-w-5xl mx-auto p-4">
     <section class="bg-white p-5 rounded-xl shadow space-y-4">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-blue-900 text-lg">ยอด Stock คงเหลือที่จุดจ่าย (ตาม PO No.)</h2>
+        <button onclick="loadStockTable()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2 rounded-lg">
+          🔄 รีเฟรชยอด
+        </button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 text-sm">
+              <th class="p-3 border-b">PO No.</th>
+              <th class="p-3 border-b">Types</th>
+              <th class="p-3 border-b">Description</th>
+              <th class="p-3 border-b text-center">Pcs/Car</th>
+              <th class="p-3 border-b text-right">คงเหลือ</th>
+              <th class="p-3 border-b">อัปเดตล่าสุด</th>
+            </tr>
+          </thead>
+          <tbody id="stockTableBody" class="text-sm">
+            <tr><td colspan="6" class="p-4 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 3: PRINTABLE QR CODES -->
+  <main id="tabQR" class="hidden max-w-5xl mx-auto p-4">
+    <section class="bg-white p-5 rounded-xl shadow space-y-4">
+      <div class="flex justify-between items-center no-print">
+        <div>
+          <h2 class="font-bold text-blue-900 text-lg">QR Code จุดจ่าย Part Accessories (ครบทั้ง 6 แบบ)</h2>
+          <p class="text-xs text-slate-500">กดปุ่มสั่งพิมพ์เพื่อปริ้นท์แปะที่ชั้นวางอุปกรณ์แต่ละจุด</p>
+        </div>
+        <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-lg shadow">
+          🖨️ สั่งพิมพ์ QR Code
+        </button>
+      </div>
+      <div id="qrGrid" class="grid grid-cols-2 md:grid-cols-3 gap-6 pt-2"></div>
+    </section>
+  </main>
+
+  <!-- TAB 4: PLANNER UPLOAD -->
+  <main id="tabUpload" class="hidden max-w-5xl mx-auto p-4">
+    <section class="bg-white p-5 rounded-xl shadow space-y-4">
+      <h2 class="font-bold text-blue-900 text-lg">Planner Upload Shipment (.CSV)</h2>
+      <p class="text-sm text-slate-600">
+        รูปแบบคอลัมน์ในไฟล์ CSV (เรียงตามลำดับ):<br />
+        <code class="bg-slate-100 px-2 py-1 rounded text-xs">VIN_No, Engine_No, Storage_Location, Parking_Slot, BOM_Prefix</code>
+      </p>
+      <input type="file" id="csvFile" accept=".csv"
+        class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+      <button onclick="uploadCSV()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-lg">
+        อัปโหลดข้อมูลเข้า Google Sheet
+      </button>
+      <p id="uploadStatus" class="text-sm font-bold"></p>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxewGe9ldR3DBgNEIjHSF8ha-sAAb9JF6oVrjpZF3K33JLNV963WYOUDNJWQbwBYsfqIQ/exec';
+
+    let currentVehicle = null;
+    let pickingMatched = false;
+    let sessionDeductedLogs = [];
+    let html5QrCode = null;
+    let qrRendered = false;
+    let voiceRate = 0.5;
+
+    function showToast(msg, type = 'info') {
+      const wrap = document.getElementById('statusToast');
+      const box = document.getElementById('statusToastBox');
+      wrap.classList.remove('hidden');
+      box.className = type === 'error'
+        ? 'p-3 rounded-lg text-sm font-bold shadow bg-red-100 text-red-800 border border-red-300'
+        : type === 'ok'
+        ? 'p-3 rounded-lg text-sm font-bold shadow bg-emerald-100 text-emerald-800 border border-emerald-300'
+        : 'p-3 rounded-lg text-sm font-bold shadow bg-blue-100 text-blue-800 border border-blue-300';
+      box.textContent = msg;
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => wrap.classList.add('hidden'), 5000);
+    }
+
+    const PART_QR_LIST = [
+      { po: '5868001190', type: 'Front', desc: '2 Doors', pcs: '1 Pcs' },
+      { po: '5868001200', type: 'Crew', desc: '4 Doors', pcs: '1 Pcs' },
+      { po: '5867032110', type: 'Mu-X', desc: 'Mu-X', pcs: '1 Pcs' },
+      { po: '5868001210', type: 'Clip', desc: 'All Models', pcs: '2 Pcs' },
+      { po: '5868002490', type: 'Sticker', desc: 'Sticker 2.2 MaxForce', pcs: '1 Pcs' },
+      { po: '5868002500', type: 'Sticker', desc: 'Sticker 3.0 MaxForce', pcs: '1 Pcs' }
+    ];
+
+    function renderAllQRCodes() {
+      if (qrRendered) return;
+      const grid = document.getElementById('qrGrid');
+      if (typeof QRCode === 'undefined') {
+        grid.innerHTML = '<p class="col-span-3 text-red-600 font-bold">ไม่สามารถโหลดตัวสร้าง QR Code ได้ กรุณาเช็กอินเทอร์เน็ตหรือปิด VPN</p>';
+        return;
+      }
+      grid.innerHTML = '';
+      PART_QR_LIST.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'border-2 border-slate-800 rounded-xl p-4 flex flex-col items-center justify-center text-center bg-white';
+        card.innerHTML = `
+          <div id="qr-box-${idx}" class="p-2 bg-white"></div>
+          <p class="mt-3 text-lg font-extrabold text-slate-900">${item.type} - ${item.desc}</p>
+          <p class="text-base font-mono font-bold text-blue-900">PO: ${item.po}</p>
+          <p class="text-xs font-bold text-slate-500 mt-0.5">ตัด Stock: ${item.pcs} / คัน</p>
+        `;
+        grid.appendChild(card);
+        new QRCode(document.getElementById(`qr-box-${idx}`), {
+          text: item.po, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.H
+        });
+      });
+      qrRendered = true;
+    }
+
+    let englishVoice = null;
+    function loadEnglishVoice() {
+      if (!('speechSynthesis' in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      englishVoice = voices.find(v => v.lang && v.lang.toLowerCase() === 'en-us')
+        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en'));
+    }
+    if ('speechSynthesis' in window) {
+      loadEnglishVoice();
+      window.speechSynthesis.onvoiceschanged = loadEnglishVoice;
+      setTimeout(loadEnglishVoice, 1000);
+    }
+
+    function updateRateLabel(val) {
+      voiceRate = parseFloat(val);
+      document.getElementById('rateLabel').textContent = voiceRate.toFixed(1) + 'x';
+    }
+
+    function spellEngine(eng) {
+      return String(eng || '').trim().toUpperCase().split('').join(' ');
+    }
+
+    function speakEnglish(text) {
+      if (!('speechSynthesis' in window)) return;
+      loadEnglishVoice();
+      window.speechSynthesis.cancel();
+      const msg = new SpeechSynthesisUtterance(String(text));
+      if (englishVoice) msg.voice = englishVoice;
+      msg.lang = 'en-US';
+      msg.rate = voiceRate;
+      window.speechSynthesis.speak(msg);
+    }
+
+    function testVoice() {
+      playBeep('ok');
+      speakEnglish('Voice alert system is ready. Please scan D D sheet.');
+      showToast('🔊 กำลังทดสอบเสียงพูด (หากไม่ได้ยิน กรุณาเร่งเสียง Media ของโทรศัพท์)', 'ok');
+    }
+
+    function playBeep(type) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = type === 'ok' ? 'sine' : 'sawtooth';
+        osc.frequency.value = type === 'ok' ? 880 : 220;
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + (type === 'ok' ? 0.15 : 0.35));
+      } catch (e) {}
+    }
+
+    function getApiUrl() {
+      return localStorage.getItem('GAS_API_URL') || DEFAULT_API_URL;
+    }
+
+    function openConfig() {
+      const url = prompt('วาง Google Apps Script Web App URL (ลงท้ายด้วย /exec):', getApiUrl());
+      if (url) {
+        localStorage.setItem('GAS_API_URL', url.trim());
+        showToast('✓ บันทึก API URL เรียบร้อยแล้ว', 'ok');
+      }
+    }
+
+    function switchTab(tab) {
+      const map = { scan: 'Scan', stock: 'Stock', qr: 'QR', upload: 'Upload' };
+      Object.keys(map).forEach(k => {
+        document.getElementById('tab' + map[k]).classList.toggle('hidden', k !== tab);
+        document.getElementById('tabBtn' + map[k]).className = k === tab
+          ? 'py-2.5 rounded-lg font-bold bg-blue-600 text-white shadow text-sm'
+          : 'py-2.5 rounded-lg font-bold bg-white text-slate-600 shadow text-sm';
+      });
+      if (tab === 'stock') loadStockTable();
+      if (tab === 'qr') renderAllQRCodes();
+    }
+
+    function resetWorkflow() {
+      currentVehicle = null;
+      pickingMatched = false;
+      sessionDeductedLogs = [];
+      document.getElementById('ddSheetInput').value = '';
+      document.getElementById('pickingInput').value = '';
+      document.getElementById('stockScanInput').value = '';
+      document.getElementById('resultCard').classList.add('hidden');
+      document.getElementById('step3Section').classList.add('hidden');
+      document.getElementById('step4Section').classList.add('hidden');
+      document.getElementById('step5Section').classList.add('hidden');
+      document.getElementById('pickingBanner').classList.add('hidden');
+      document.getElementById('stockMsgBanner').classList.add('hidden');
+      showToast('รีเซ็ตพร้อมรับรถคันถัดไป', 'info');
+      document.getElementById('ddSheetInput').focus();
+    }
+
+    function setBadge(el, needed, scanned, activeColor) {
+      if (!needed) {
+        el.textContent = 'ไม่ต้องสแกน';
+        el.className = 'text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600';
+      } else if (scanned) {
+        el.textContent = '✓ ตัด Stock แล้ว';
+        el.className = 'text-xs font-bold px-2 py-0.5 rounded bg-emerald-500 text-white';
+      } else {
+        el.textContent = 'รอ Scan';
+        el.className = `text-xs font-bold px-2 py-0.5 rounded ${activeColor} text-white`;
+      }
+    }
+
+    function checkAllRackScanned() {
+      if (!currentVehicle) return false;
+      setBadge(document.getElementById('badgeMat'), currentVehicle.needMat, currentVehicle.matScanned, 'bg-amber-500');
+      setBadge(document.getElementById('badgeClip'), currentVehicle.needClip, currentVehicle.clipScanned, 'bg-orange-500');
+      setBadge(document.getElementById('badgeSticker'), currentVehicle.needSticker, currentVehicle.stickerScanned, 'bg-indigo-500');
+
+      return (!currentVehicle.needMat || currentVehicle.matScanned)
+        && (!currentVehicle.needClip || currentVehicle.clipScanned)
+        && (!currentVehicle.needSticker || currentVehicle.stickerScanned);
+    }
+
+    async function scanDDSheet() {
+      const code = document.getElementById('ddSheetInput').value.trim();
+      if (!code) {
+        showToast('⚠️ กรุณากดปุ่ม 📷 เพื่อสแกน หรือพิมพ์ VIN / Engine No. ก่อนกดค้นหา', 'error');
+        document.getElementById('ddSheetInput').focus();
+        return;
+      }
+
+      document.getElementById('scanLoading').classList.remove('hidden');
+      try {
+        const res = await fetch(`${getApiUrl()}?action=scanPicking&code=${encodeURIComponent(code)}`);
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          throw new Error('Google Apps Script ยังไม่ได้ตั้งสิทธิ์เป็น Anyone (ทุกคน)');
+        }
+        document.getElementById('scanLoading').classList.add('hidden');
+
+        if (!data.success) {
+          playBeep('error');
+          speakEnglish('Vehicle not found');
+          showToast('✕ ไม่พบข้อมูลรถรหัส ' + code + ' ในระบบ', 'error');
+          return;
+        }
+
+        currentVehicle = data.vehicle;
+        pickingMatched = false;
+        sessionDeductedLogs = [];
+
+        document.getElementById('resultCard').classList.remove('hidden');
+        document.getElementById('step3Section').classList.add('hidden');
+        document.getElementById('step4Section').classList.add('hidden');
+        document.getElementById('step5Section').classList.add('hidden');
+        document.getElementById('pickingBanner').classList.add('hidden');
+        document.getElementById('stockMsgBanner').classList.add('hidden');
+        document.getElementById('pickingInput').value = '';
+        document.getElementById('stockScanInput').value = '';
+
+        const b2 = document.getElementById('badgeStep2');
+        b2.textContent = 'รอ Scan';
+        b2.className = 'text-xs font-bold px-2.5 py-1 rounded bg-indigo-100 text-indigo-800';
+
+        document.getElementById('resVin').textContent = `${currentVehicle.vin} / ${currentVehicle.engine}`;
+        document.getElementById('resLoc').textContent = `Location: ${currentVehicle.location} | Slot: ${currentVehicle.slot}`;
+        document.getElementById('resBom').textContent = `BOM: ${currentVehicle.bomPrefix}`;
+
+        playBeep('ok');
+        speakEnglish(`D D sheet scanned. Engine number ${spellEngine(currentVehicle.engine)}. Please scan picking slip.`);
+        document.getElementById('pickingInput').focus();
+      } catch (err) {
+        document.getElementById('scanLoading').classList.add('hidden');
+        showToast('✕ เชื่อมต่อ Google Sheets ไม่สำเร็จ: ' + err.message, 'error');
+      }
+    }
+
+    async function verifyPickingSlip() {
+      if (!currentVehicle) return;
+      const scanned = document.getElementById('pickingInput').value.trim().toUpperCase();
+      if (!scanned) {
+        showToast('⚠️ กรุณาสแกนหรือกรอกรหัส Picking Slip ก่อน', 'error');
+        return;
+      }
+
+      const vin = String(currentVehicle.vin || '').trim().toUpperCase();
+      const eng = String(currentVehicle.engine || '').trim().toUpperCase();
+      const banner = document.getElementById('pickingBanner');
+      banner.classList.remove('hidden');
+
+      if (scanned !== vin && scanned !== eng) {
+        banner.className = 'p-3 rounded-lg text-sm font-bold bg-red-100 text-red-800';
+        banner.textContent = '✕ รหัส Picking Slip ไม่ตรงกับ DD-Sheet กรุณาตรวจสอบอีกครั้ง (Mismatch)';
+        playBeep('error');
+        speakEnglish('Mismatch. Picking slip does not match D D sheet. Please check again.');
+        document.getElementById('pickingInput').value = '';
+        document.getElementById('pickingInput').focus();
+        return;
+      }
+
+      pickingMatched = true;
+      const b2 = document.getElementById('badgeStep2');
+      b2.textContent = '✓ ข้อมูลตรงกัน';
+      b2.className = 'text-xs font-bold px-2.5 py-1 rounded bg-emerald-500 text-white';
+
+      banner.className = 'p-3 rounded-lg text-sm font-bold bg-emerald-100 text-emerald-800';
+      banner.textContent = `✓ ข้อมูลตรงกัน (Engine No: ${currentVehicle.engine})`;
+
+      document.getElementById('step3Section').classList.remove('hidden');
+      document.getElementById('resMat').textContent = currentVehicle.matType;
+      document.getElementById('resClip').textContent = currentVehicle.needClip ? 'Clip 2 Pcs (All Models)' : 'No Clip';
+      document.getElementById('resSticker').textContent = currentVehicle.needSticker ? `Sticker ${currentVehicle.stickerType} MaxForce` : 'No Sticker';
+
+      document.getElementById('boxMat').className = currentVehicle.needMat ? 'p-4 rounded-xl bg-amber-50 border-2 border-amber-400 text-amber-900' : 'p-4 rounded-xl bg-slate-100 border-2 border-slate-300 text-slate-500';
+      document.getElementById('boxClip').className = currentVehicle.needClip ? 'p-4 rounded-xl bg-orange-50 border-2 border-orange-400 text-orange-900' : 'p-4 rounded-xl bg-slate-100 border-2 border-slate-300 text-slate-500';
+      document.getElementById('boxSticker').className = currentVehicle.needSticker ? 'p-4 rounded-xl bg-indigo-50 border-2 border-indigo-400 text-indigo-900' : 'p-4 rounded-xl bg-slate-100 border-2 border-slate-300 text-slate-500';
+
+      const allDoneAlready = checkAllRackScanned();
+
+      let reqSpeech = currentVehicle.matType;
+      if (currentVehicle.needClip) reqSpeech += ', Clip 2 pieces';
+      reqSpeech += currentVehicle.needSticker ? `, Sticker ${currentVehicle.stickerType}` : ', No Sticker';
+
+      playBeep('ok');
+      if (allDoneAlready) {
+        await completeProcess(`Picking slip matched. Engine number ${spellEngine(currentVehicle.engine)}. ${reqSpeech}. Completed process. All data is correct.`);
+      } else {
+        document.getElementById('step4Section').classList.remove('hidden');
+        speakEnglish(`Picking slip matched. Engine number ${spellEngine(currentVehicle.engine)}. Required items: ${reqSpeech}. Please scan at rack.`);
+        document.getElementById('stockScanInput').focus();
+      }
+    }
+
+    async function scanStockItem() {
+      if (!currentVehicle || !pickingMatched) return;
+      const scannedCode = document.getElementById('stockScanInput').value.trim();
+      if (!scannedCode) {
+        showToast('⚠️ กรุณาสแกนหรือพิมพ์เลข PO No. ที่ชั้นวาง', 'error');
+        return;
+      }
+
+      const msgEl = document.getElementById('stockMsgBanner');
+      msgEl.classList.remove('hidden');
+      msgEl.className = 'p-3 rounded-lg text-sm font-bold bg-blue-50 text-blue-700';
+      msgEl.textContent = '⏳ กำลังตรวจสอบและตัด Stock...';
+
+      try {
+        const res = await fetch(getApiUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'scanStockItem', vin: currentVehicle.vin, scannedCode: scannedCode })
+        });
+        const data = await res.json();
+        document.getElementById('stockScanInput').value = '';
+
+        if (data.success) {
+          if (data.category === 'MAT') currentVehicle.matScanned = true;
+          if (data.category === 'CLIP') currentVehicle.clipScanned = true;
+          if (data.category === 'STICKER') currentVehicle.stickerScanned = true;
+
+          sessionDeductedLogs.push(`• <b>${data.itemName}</b>: ตัดออก -${data.deducted} Pcs (คงเหลือในระบบ: <b>${data.remainingStock}</b>)`);
+
+          msgEl.className = 'p-3 rounded-lg text-sm font-bold bg-emerald-100 text-emerald-800';
+          msgEl.textContent = `✓ สแกน [${data.itemName}] ตัด Stock -${data.deducted} Pcs สำเร็จ (คงเหลือ: ${data.remainingStock})`;
+          playBeep('ok');
+
+          const readBack = `Scanned ${data.itemName}, ${data.deducted} ${data.deducted > 1 ? 'pieces' : 'piece'} deducted.`;
+          if (checkAllRackScanned()) {
+            await completeProcess(`${readBack} Completed process. All data is correct.`);
+          } else {
+            speakEnglish(readBack);
+            document.getElementById('stockScanInput').focus();
+          }
+        } else {
+          msgEl.className = 'p-3 rounded-lg text-sm font-bold bg-red-100 text-red-800';
+          msgEl.textContent = '✕ ' + data.message;
+          playBeep('error');
+          speakEnglish('Wrong item. ' + data.message);
+          document.getElementById('stockScanInput').focus();
+        }
+      } catch (err) {
+        msgEl.className = 'p-3 rounded-lg text-sm font-bold bg-red-100 text-red-800';
+        msgEl.textContent = '✕ เกิดข้อผิดพลาด: ' + err.message;
+      }
+    }
+
+    async function completeProcess(speechMessage) {
+      try {
+        await fetch(getApiUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'verifyVehicle',
+            expectedVin: currentVehicle.vin,
+            scannedCode: currentVehicle.vin
+          })
+        });
+      } catch (e) {}
+
+      const listEl = document.getElementById('completedSummaryList');
+      listEl.innerHTML = sessionDeductedLogs.length > 0
+        ? `<p class="font-bold text-slate-900 mb-1">สรุปการตัด Stock คันนี้ (${currentVehicle.engine}):</p>` + sessionDeductedLogs.join('<br/>')
+        : `<p class="font-bold text-slate-700">รถคันนี้ (${currentVehicle.engine}) ไม่มีการติดตั้งอุปกรณ์เสริม (No install Accessories)</p>`;
+
+      document.getElementById('step5Section').classList.remove('hidden');
+      speakEnglish(speechMessage);
+      document.getElementById('ddSheetInput').value = '';
+      document.getElementById('ddSheetInput').focus();
+    }
+
+    async function loadStockTable() {
+      const tbody = document.getElementById('stockTableBody');
+      tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">⏳ กำลังโหลดข้อมูลจาก Google Sheets...</td></tr>';
+      try {
+        const res = await fetch(`${getApiUrl()}?action=getStock`);
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          throw new Error('กรุณาตั้งค่าสิทธิ์ Deploy ใน Apps Script เป็น Anyone (ทุกคน)');
+        }
+        if (!data.success) return;
+        tbody.innerHTML = data.items.map(item => `
+          <tr class="border-b hover:bg-slate-50">
+            <td class="p-3 font-mono font-bold text-blue-800">${item.poNo}</td>
+            <td class="p-3 font-bold">${item.type}</td>
+            <td class="p-3">${item.desc}</td>
+            <td class="p-3 text-center font-bold">${item.pcs}</td>
+            <td class="p-3 text-right font-extrabold text-lg ${item.qty <= 10 ? 'text-red-600' : 'text-emerald-700'}">${item.qty}</td>
+            <td class="p-3 text-xs text-slate-500">${item.updated}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-red-600 font-bold">✕ โหลดข้อมูลไม่สำเร็จ: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function uploadCSV() {
+      const file = document.getElementById('csvFile').files[0];
+      if (!file) {
+        showToast('⚠️ กรุณาเลือกไฟล์ CSV ก่อนอัปโหลด', 'error');
+        return;
+      }
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',');
+        if (cols.length >= 5) {
+          rows.push({ vin: cols[0], engine: cols[1], location: cols[2], slot: cols[3], bomPrefix: cols[4] });
+        }
+      }
+      const statusEl = document.getElementById('uploadStatus');
+      statusEl.textContent = '⏳ กำลังอัปโหลด...';
+      try {
+        const res = await fetch(getApiUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'uploadShipment', rows })
+        });
+        const data = await res.json();
+        statusEl.textContent = data.success ? `✓ อัปโหลดสำเร็จทั้งหมด ${data.count} รายการ` : `✕ เกิดข้อผิดพลาด: ${data.message}`;
+      } catch (err) {
+        statusEl.textContent = '✕ อัปโหลดไม่สำเร็จ: ' + err.message;
+      }
+    }
+
+    function startCamera(mode) {
+      if (typeof Html5Qrcode === 'undefined') {
+        showToast('✕ โหลดระบบกล้องไม่สำเร็จ กรุณาเช็กเน็ตหรือปิด VPN แล้วรีเฟรชหน้าเว็บ', 'error');
+        return;
+      }
+      const readerId = 'reader-' + mode;
+      const el = document.getElementById(readerId);
+      el.classList.remove('hidden');
+      showToast('📷 กำลังเปิดกล้อง... หากมีหน้าต่างถามสิทธิ์ให้กด อนุญาต (Allow)', 'info');
+
+      if (html5QrCode) {
+        html5QrCode.stop().catch(() => {});
+      }
+      html5QrCode = new Html5Qrcode(readerId);
+      html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        (decodedText) => {
+          html5QrCode.stop().catch(() => {});
+          el.classList.add('hidden');
+          if (mode === 'ddsheet') { document.getElementById('ddSheetInput').value = decodedText; scanDDSheet(); }
+          else if (mode === 'picking') { document.getElementById('pickingInput').value = decodedText; verifyPickingSlip(); }
+          else { document.getElementById('stockScanInput').value = decodedText; scanStockItem(); }
+        },
+        () => {}
+      ).catch((err) => {
+        el.classList.add('hidden');
+        showToast('✕ เปิดกล้องไม่สำเร็จ: ' + err + ' (กรุณาเช็กการอนุญาตกล้องในตั้งค่า Chrome)', 'error');
+      });
+    }
+  </script>
+</body>
+</html>
