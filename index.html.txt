@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vehicle Accessory Dispatch & Stock System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    @media print {
+      header, #navTabs, #tabScan, #tabStock, #tabUpload, .no-print { display: none !important; }
+      #tabQR { display: block !important; max-width: 100% !important; padding: 0 !important; }
+      body { background: white !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans text-slate-800">
+
+  <!-- Header -->
+  <header class="bg-blue-900 text-white p-4 shadow">
+    <div class="max-w-5xl mx-auto flex flex-wrap justify-between items-center gap-2">
+      <h1 class="text-base md:text-lg font-bold">ระบบจ่ายพรมผ้ายาง สติกเกอร์ & ตัด Stock</h1>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-blue-800 px-2.5 py-1 rounded text-xs">
+          <span>ความเร็วเสียง:</span>
+          <input id="rateSlider" type="range" min="0.5" max="1.2" step="0.1" value="0.5"
+            oninput="updateRateLabel(this.value)" class="w-16 accent-emerald-400" />
+          <span id="rateLabel" class="font-mono font-bold">0.5x</span>
+        </div>
+        <button onclick="testVoice()" class="text-xs bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded font-bold">
+          🔊 ทดสอบเสียง
+        </button>
+        <button onclick="openConfig()" class="text-xs bg-blue-700 hover:bg-blue-600 px-3 py-1.5 rounded">
+          ⚙️ API URL
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <div id="navTabs" class="max-w-5xl mx-auto mt-4 px-4 grid grid-cols-2 md:grid-cols-4 gap-2">
+    <button id="tabBtnScan" onclick="switchTab('scan')" class="py-2.5 rounded-lg font-bold bg-blue-600 text-white shadow text-sm">
+      จุดจ่ายอุปกรณ์ (Scan)
+    </button>
+    <button id="tabBtnStock" onclick="switchTab('stock')" class="py-2.5 rounded-lg font-bold bg-white text-slate-600 shadow text-sm">
+      📦 Stock คงเหลือ
+    </button>
+    <button id="tabBtnQR" onclick="switchTab('qr')" class="py-2.5 rounded-lg font-bold bg-white text-slate-600 shadow text-sm">
+      🏷️ พิมพ์ QR Code
+    </button>
+    <button id="tabBtnUpload" onclick="switchTab('upload')" class="py-2.5 rounded-lg font-bold bg-white text-slate-600 shadow text-sm">
+      Planner Upload
+    </button>
+  </div>
+
+  <!-- TAB 1: SCANNER WORKFLOW (5 STEPS) -->
+  <main id="tabScan" class="max-w-5xl mx-auto p-4 space-y-4">
+
+    <!-- Step 1: Scan DD-Sheet -->
+    <section class="bg-white p-5 rounded-xl shadow space-y-3">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-blue-900 text-base md:text-lg">ขั้นตอนที่ 1: Please Scan DD-Sheet (VIN / Engine No.)</h2>
+        <button onclick="resetWorkflow()" class="text-xs text-slate-500 hover:text-red-600 underline">🔄 เริ่มคันใหม่</button>
+      </div>
+      <div class="flex gap-2">
+        <input id="ddSheetInput" type="text" placeholder="Scan QR / Barcode บน DD-Sheet..."
+          class="flex-1 border-2 border-slate-300 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-blue-500 outline-none"
+          onkeypress="if(event.key==='Enter') scanDDSheet()" />
+        <button onclick="scanDDSheet()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 md:px-5 rounded-lg">ค้นหา</button>
+        <button onclick="startCamera('ddsheet')" class="bg-slate-700 hover:bg-slate-800 text-white px-3 md:px-4 rounded-lg">📷</button>
+      </div>
+      <div id="reader-ddsheet" class="hidden mt-2"></div>
+      <p id="scanLoading" class="hidden text-sm text-blue-600 font-bold">กำลังค้นหาข้อมูล...</p>
+    </section>
+
+    <!-- Vehicle Info & Step 2-5 -->
+    <section id="resultCard" class="hidden bg-white p-5 rounded-xl shadow border-l-8 border-blue-600 space-y-5">
+      <div class="flex justify-between items-start">
+        <div>
+          <p class="text-xs text-slate-500">VIN No. / Engine No.</p>
+          <p id="resVin" class="text-lg md:text-xl font-bold text-slate-900"></p>
+          <p id="resLoc" class="text-sm text-slate-600"></p>
+        </div>
+        <span id="resBom" class="bg-slate-200 text-slate-800 font-mono font-bold px-3 py-1 rounded text-sm"></span>
+      </div>
+
+      <!-- Step 2: Scan Picking Slip -->
+      <div id="step2Section" class="pt-4 border-t border-slate-200 space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="font-bold text-indigo-800 text-base md:text-lg">ขั้นตอนที่ 2: Please Scan Picking Slip (ตรวจสอบเทียบกับ DD-Sheet)</h3>
+          <span id="badgeStep2" class="text-xs font-bold px-2.5 py-1 rounded bg-indigo-100 text-indigo-800">รอ Scan</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="pickingInput" type="text" placeholder="Scan Barcode / QR บน Picking Slip..."
+            class="flex-1 border-2 border-indigo-400 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-indigo-600 outline-none"
+            onkeypress="if(event.key==='Enter') verifyPickingSlip()" />
+          <button onclick="verifyPickingSlip()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 md:px-5 rounded-lg">ตรวจสอบ</button>
+          <button onclick="startCamera('picking')" class="bg-slate-700 hover:bg-slate-800 text-white px-3 md:px-4 rounded-lg">📷</button>
+        </div>
+        <div id="reader-picking" class="hidden mt-2"></div>
+        <div id="pickingBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
+      </div>
+
+      <!-- Step 3: รายการที่ต้องจ่าย (แสดงเมื่อ Step 2 ตรงกัน) -->
+      <div id="step3Section" class="hidden pt-4 border-t border-slate-200 space-y-3">
+        <h3 class="font-bold text-blue-900 text-base md:text-lg">ขั้นตอนที่ 3: รายการอุปกรณ์ที่ต้องจ่ายสำหรับรถคันนี้</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div id="boxMat" class="p-4 rounded-xl border-2">
+            <div class="flex justify-between items-center">
+              <p class="text-xs font-bold uppercase">Mat / Carpet (1 Pcs)</p>
+              <span id="badgeMat" class="text-xs font-bold px-2 py-0.5 rounded"></span>
+            </div>
+            <p id="resMat" class="text-xl font-extrabold mt-1"></p>
+          </div>
+
+          <div id="boxClip" class="p-4 rounded-xl border-2">
+            <div class="flex justify-between items-center">
+              <p class="text-xs font-bold uppercase">Clip (2 Pcs)</p>
+              <span id="badgeClip" class="text-xs font-bold px-2 py-0.5 rounded"></span>
+            </div>
+            <p id="resClip" class="text-xl font-extrabold mt-1"></p>
+          </div>
+
+          <div id="boxSticker" class="p-4 rounded-xl border-2">
+            <div class="flex justify-between items-center">
+              <p class="text-xs font-bold uppercase">Sticker (1 Pcs)</p>
+              <span id="badgeSticker" class="text-xs font-bold px-2 py-0.5 rounded"></span>
+            </div>
+            <p id="resSticker" class="text-xl font-extrabold mt-1"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Scan At Rack (ตัด Stock + เสียงทวนรายการ) -->
+      <div id="step4Section" class="hidden pt-4 border-t border-slate-200 space-y-3">
+        <h3 class="font-bold text-amber-800 text-base md:text-lg">ขั้นตอนที่ 4: Scan At Rack (สแกน QR PO No. เพื่อตัด Stock)</h3>
+        <div class="flex gap-2">
+          <input id="stockScanInput" type="text" placeholder="Scan QR Code PO No. ที่ชั้นวางอุปกรณ์..."
+            class="flex-1 border-2 border-amber-400 rounded-lg px-3 py-2.5 text-base md:text-lg focus:border-amber-600 outline-none"
+            onkeypress="if(event.key==='Enter') scanStockItem()" />
+          <button onclick="scanStockItem()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 md:px-5 rounded-lg">ตัด Stock</button>
+          <button onclick="startCamera('stock')" class="bg-slate-700 hover:bg-slate-800 text-white px-3 md:px-4 rounded-lg">📷</button>
+        </div>
+        <div id="reader-stock" class="hidden mt-2"></div>
+        <div id="stockMsgBanner" class="hidden p-3 rounded-lg text-sm font-bold"></div>
+      </div>
+
+      <!-- Step 5: Completed Process & Stock Summary -->
+      <div id="step5Section" class="hidden pt-4 border-t border-slate-200 space-y-3">
+        <div class="p-5 rounded-xl bg-emerald-100 border-2 border-emerald-500 text-center space-y-2">
+          <p class="text-2xl font-extrabold text-emerald-800">✓ Completed Process</p>
+          <p class="text-sm font-bold text-emerald-700">บันทึกสถานะ COMPLETED และตัด Stock เรียบร้อยแล้ว</p>
+          <div id="completedSummaryList" class="text-left bg-white rounded-lg p-3 mt-2 text-sm text-slate-700 space-y-1"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 2: STOCK DASHBOARD -->
+  <main id="tabStock" class="hidden max-w-5xl mx-auto p-4">
+    <section class="bg-white p-5 rounded-xl shadow space-y-4">
