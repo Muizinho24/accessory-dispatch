@@ -122,7 +122,7 @@
           ⚡ กล้องต่อเนื่อง: ปิด
         </button>
         <button type="button" onclick="testVoice()" class="text-xs bg-emerald-600 hover:bg-emerald-500 active:scale-95 px-3 py-1.5 rounded font-bold">
-          🔊 ทดสอบเสียง (TH)
+          🔊 ทดสอบเสียง
         </button>
         <button type="button" onclick="openConfig()" class="text-xs bg-blue-700 hover:bg-blue-600 active:scale-95 px-3 py-1.5 rounded">
           ⚙️ API URL
@@ -158,7 +158,7 @@
     <!-- Step 1: Scan DD-Sheet -->
     <section id="step1Section" class="bg-white p-5 rounded-xl shadow space-y-3">
       <div class="flex justify-between items-center">
-        <h2 class="font-bold text-blue-900 text-base md:text-lg">ขั้นตอนที่ 1: สแกน DD-Sheet (VIN / Engine No.)</h2>
+        <h2 class="font-bold text-blue-900 text-base md:text-lg">ขั้นตอนที่ 1: สแกน DD-Sheet (Engine No. / VIN)</h2>
         <button type="button" onclick="resetWorkflow()" class="text-xs text-slate-500 hover:text-red-600 underline">🔄 เริ่มคันใหม่</button>
       </div>
       <div class="flex gap-2">
@@ -188,9 +188,10 @@
     <section id="resultCard" class="hidden bg-white p-5 rounded-xl shadow border-l-8 border-blue-600 space-y-5">
       <div class="flex justify-between items-start">
         <div>
-          <p class="text-xs text-slate-500">VIN No. / Engine No.</p>
-          <p id="resVin" class="text-lg md:text-xl font-bold text-slate-900"></p>
-          <p id="resLoc" class="text-sm text-slate-600"></p>
+          <p class="text-xs text-slate-500">Engine No. (หมายเลขเครื่อง) / VIN No.</p>
+          <p id="resEngine" class="text-2xl font-extrabold text-blue-900"></p>
+          <p id="resVin" class="text-sm font-mono font-bold text-slate-700"></p>
+          <p id="resLoc" class="text-sm text-slate-600 mt-0.5"></p>
         </div>
         <span id="resBom" class="bg-slate-200 text-slate-800 font-mono font-bold px-3 py-1 rounded text-sm"></span>
       </div>
@@ -373,7 +374,7 @@
     let autoCamEnabled = localStorage.getItem('AUTO_CAM_ENABLED') === 'true';
 
     // ==========================================
-    // ระบบเสียงภาษาไทยบนมือถือ (Thai TTS + สะกดหมายเลขวินทีละตัว)
+    // ระบบเสียงภาษาไทยบนมือถือ (อ่านหมายเลขเครื่อง Engine No. ทีละตัว)
     // ==========================================
     const THAI_CHAR_MAP = {
       'A': 'เอ', 'B': 'บี', 'C': 'ซี', 'D': 'ดี', 'E': 'อี', 'F': 'เอฟ', 'G': 'จี',
@@ -384,13 +385,19 @@
       '5': 'ห้า', '6': 'หก', '7': 'เจ็ด', '8': 'แปด', '9': 'เก้า'
     };
 
-    function spellVinThai(code) {
+    function spellEngineThai(code) {
       return String(code || '')
         .trim()
         .toUpperCase()
         .split('')
         .map(ch => THAI_CHAR_MAP[ch] || ch)
         .join(' ');
+    }
+
+    function getEngineOrVin(v) {
+      if (!v) return '';
+      const eng = String(v.engine || '').trim();
+      return eng || String(v.vin || '').trim();
     }
 
     function formatMatThai(matType) {
@@ -451,8 +458,8 @@
 
     function testVoice() {
       playBeep('ok');
-      speakThai('ทดสอบเสียงภาษาไทย สแกน ดีดี ชีต หมายเลขวิน เอ็กซ์ วาย แซด หนึ่ง สอง สาม');
-      showToast('🔊 กำลังทดสอบเสียงภาษาไทย (หากไม่ได้ยิน กรุณาเปิดเสียง Media บนมือถือ)', 'ok');
+      speakThai('ระบบเสียงภาษาไทยพร้อมใช้งาน');
+      showToast('🔊 ทดสอบเสียงเรียบร้อย (หากไม่ได้ยิน กรุณาเปิดเสียง Media บนมือถือ)', 'ok');
     }
 
     // ==========================================
@@ -521,7 +528,7 @@
       await initBarcodeEngine();
       const badge = document.getElementById('jsReadyBadge');
       if (badge) {
-        badge.textContent = nativeDetector ? '✓ พร้อมใช้งาน (เสียงไทย)' : '✓ ระบบพร้อมใช้งาน';
+        badge.textContent = nativeDetector ? '✓ พร้อมใช้งาน (Engine No.)' : '✓ ระบบพร้อมใช้งาน';
         badge.className = 'text-xs bg-emerald-600 text-white px-2 py-0.5 rounded font-bold';
       }
     });
@@ -670,12 +677,12 @@
     }
 
     // ==========================================
-    // ขั้นตอนที่ 1: สแกน ดีดี ชีต หมายเลขวิน "..."
+    // ขั้นตอนที่ 1: สแกน ดีดี ชีต หมายเลขเครื่อง "..."
     // ==========================================
     async function scanDDSheet() {
       const code = document.getElementById('ddSheetInput').value.trim();
       if (!code) {
-        showToast('⚠️ กรุณากดปุ่ม 📷 เพื่อสแกน หรือพิมพ์ VIN / Engine No. ก่อนกดค้นหา', 'error');
+        showToast('⚠️ กรุณากดปุ่ม 📷 เพื่อสแกน หรือพิมพ์ Engine No. / VIN ก่อนกดค้นหา', 'error');
         document.getElementById('ddSheetInput').focus();
         return;
       }
@@ -716,15 +723,17 @@
         b2.textContent = 'รอ Scan';
         b2.className = 'text-xs font-bold px-2.5 py-1 rounded bg-indigo-100 text-indigo-800';
 
-        document.getElementById('resVin').textContent = `${currentVehicle.vin} / ${currentVehicle.engine}`;
+        const engCode = getEngineOrVin(currentVehicle);
+        document.getElementById('resEngine').textContent = `Engine No.: ${currentVehicle.engine || '-'}`;
+        document.getElementById('resVin').textContent = `VIN No.: ${currentVehicle.vin || '-'}`;
         document.getElementById('resLoc').textContent = `Location: ${currentVehicle.location} | Slot: ${currentVehicle.slot}`;
         document.getElementById('resBom').textContent = `BOM: ${currentVehicle.bomPrefix}`;
 
         playBeep('ok');
-        showToast(`✓ สแกน DD-Sheet หมายเลขวิน ${currentVehicle.vin} — กรุณาสแกน Picking Slip`, 'ok');
+        showToast(`✓ สแกน DD-Sheet หมายเลขเครื่อง ${engCode} — กรุณาสแกน Picking Slip`, 'ok');
 
-        // เสียงแจ้งเตือนขั้นที่ 1 ตามรูปแบบที่กำหนด
-        speakThai(`สแกน ดีดี ชีต หมายเลขวิน ${spellVinThai(currentVehicle.vin)} กรุณาสแกน ปิ๊กกิ้ง สลิป`);
+        // อ่านออกเสียงเป็นหมายเลขเครื่อง (Engine No.)
+        speakThai(`สแกน ดีดี ชีต หมายเลขเครื่อง ${spellEngineThai(engCode)} กรุณาสแกน ปิ๊กกิ้ง สลิป`);
 
         smartScrollTo('resultCard', 12, true);
 
@@ -740,7 +749,7 @@
     }
 
     // ==========================================
-    // ขั้นตอนที่ 2 & 3: สแกน ปิ๊กกิ้ง สลิป หมายเลขวิน "..." -> ต้องจ่ายอุปกรณ์ดังนี้ ...
+    // ขั้นตอนที่ 2 & 3: สแกน ปิ๊กกิ้ง สลิป หมายเลขเครื่อง "..." -> ต้องจ่ายอุปกรณ์ดังนี้ ...
     // ==========================================
     async function verifyPickingSlip() {
       if (!currentVehicle) return;
@@ -759,7 +768,7 @@
 
       if (!isMatch) {
         banner.className = 'p-3 rounded-lg text-sm font-bold bg-red-100 text-red-800';
-        banner.textContent = `✕ รหัส Picking Slip (${scanned}) ไม่ตรงกับ DD-Sheet (${vin} / ${eng})`;
+        banner.textContent = `✕ รหัส Picking Slip (${scanned}) ไม่ตรงกับ DD-Sheet (Engine: ${eng} / VIN: ${vin})`;
         playBeep('error');
         speakThai('ข้อมูลไม่ตรงกัน รหัส ปิ๊กกิ้ง สลิป ไม่ตรงกับ ดีดี ชีต กรุณาตรวจสอบอีกครั้ง');
         smartScrollTo('step2Section', 12, true);
@@ -769,12 +778,13 @@
       }
 
       pickingMatched = true;
+      const engCode = getEngineOrVin(currentVehicle);
       const b2 = document.getElementById('badgeStep2');
       b2.textContent = '✓ ข้อมูลตรงกัน';
       b2.className = 'text-xs font-bold px-2.5 py-1 rounded bg-emerald-500 text-white';
 
       banner.className = 'p-3 rounded-lg text-sm font-bold bg-emerald-100 text-emerald-800';
-      banner.textContent = `✓ ข้อมูลตรงกัน (VIN: ${currentVehicle.vin} / Engine: ${currentVehicle.engine})`;
+      banner.textContent = `✓ ข้อมูลตรงกัน (หมายเลขเครื่อง: ${engCode})`;
 
       document.getElementById('step3Section').classList.remove('hidden');
       document.getElementById('resMat').textContent = currentVehicle.matType;
@@ -787,7 +797,6 @@
 
       const allDoneAlready = checkAllRackScanned();
 
-      // สร้างรายการอุปกรณ์ภาษาไทยสำหรับขั้นตอนที่ 3
       const itemSpeechParts = [];
       if (currentVehicle.needMat) {
         itemSpeechParts.push(formatMatThai(currentVehicle.matType));
@@ -803,7 +812,7 @@
         itemSpeechParts.push('ไม่มีสติกเกอร์');
       }
       const reqSpeechThai = itemSpeechParts.join(' ');
-      const step2And3Speech = `สแกน ปิ๊กกิ้ง สลิป หมายเลขวิน ${spellVinThai(currentVehicle.vin)} ต้องจ่ายอุปกรณ์ดังนี้ ${reqSpeechThai}`;
+      const step2And3Speech = `สแกน ปิ๊กกิ้ง สลิป หมายเลขเครื่อง ${spellEngineThai(engCode)} ต้องจ่ายอุปกรณ์ดังนี้ ${reqSpeechThai}`;
 
       playBeep('ok');
       if (allDoneAlready) {
@@ -901,10 +910,11 @@
         });
       } catch (e) {}
 
+      const engCode = getEngineOrVin(currentVehicle);
       const listEl = document.getElementById('completedSummaryList');
       listEl.innerHTML = sessionDeductedLogs.length > 0
-        ? `<p class="font-bold text-slate-900 mb-1">สรุปการตัด Stock คันนี้ (${currentVehicle.vin}):</p>` + sessionDeductedLogs.join('<br/>')
-        : `<p class="font-bold text-slate-700">รถคันนี้ (${currentVehicle.vin}) ไม่มีการติดตั้งอุปกรณ์เสริม</p>`;
+        ? `<p class="font-bold text-slate-900 mb-1">สรุปการตัด Stock คันนี้ (หมายเลขเครื่อง: ${engCode}):</p>` + sessionDeductedLogs.join('<br/>')
+        : `<p class="font-bold text-slate-700">รถคันนี้ (หมายเลขเครื่อง: ${engCode}) ไม่มีการติดตั้งอุปกรณ์เสริม</p>`;
 
       document.getElementById('step5Section').classList.remove('hidden');
       smartScrollTo('step5Section', 16, true);
